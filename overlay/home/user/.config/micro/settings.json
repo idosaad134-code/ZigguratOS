@@ -1,0 +1,12 @@
+{
+    "colorscheme": "ziggurat",
+    "clipboard": "external",
+    "mouse": true,
+    "savecursor": true,
+    "scrollbar": true,
+    "softwrap": true,
+    "wordwrap": true,
+    "pluginchannels": [],
+    "statusformatl": " $(filename) $(modified)",
+    "statusformatr": "Ctrl+S save  Ctrl+Q leave  Ctrl+G help "
+}

@@ -1,0 +1,11 @@
+#!/bin/sh -e
+[ "$1" = prereqs ] && exit 0
+. /usr/share/initramfs-tools/hook-functions
+for m in loop squashfs overlay isofs udf vfat exfat ext4 nls_cp437 nls_iso8859-1 nls_utf8 usb-storage uas sd_mod sr_mod cdrom; do manual_add_modules $m; done
+for b in /usr/sbin/blkid /usr/sbin/blockdev /usr/sbin/sfdisk /usr/sbin/mkfs.ext4 /usr/sbin/e2fsck /usr/sbin/losetup /usr/bin/partx; do
+	copy_exec $b /usr/sbin
+done
+copy_exec /usr/bin/gnudd /usr/bin
+cp /etc/mke2fs.conf "$DESTDIR/etc/" 2>/dev/null || true
+mkdir -p "$DESTDIR/conf"
+cp /etc/ziggurat-id "$DESTDIR/conf/ziggurat-id"

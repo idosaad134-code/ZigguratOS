@@ -1,0 +1,7 @@
+# needs fakes
+D=$R/tmp/fakesound; sleep 0.5; go zigui sound; sleep 1.5
+at '^Sound$' 60 54 1 1; echo "default after clicking the 2nd name: $(cat $D/sink)"
+at '^Sound$' $((20+96)) 36 1 1; echo "1st slider clicked in the middle: $(cat $D/vol-usb-front)"
+at '^Sound$' 285 66 1 1; echo "2nd Mute clicked: $(cat $D/mute-usb-speakers)"
+where '^Sound$'; xdotool mousemove $((X+2*40)) $((Y+2*96)) mousedown 1; for i in 60 90 120 150 180; do sleep 0.3; xdotool mousemove $((X+2*(20+i))) $((Y+2*96)); sleep 0.08; done; xdotool mouseup 1; sleep 1; echo "3rd slider dragged to 180/192: $(cat $D/vol-hdmi)"
+xdotool mousemove $((X+2*100)) $((Y+2*150)) click 4; sleep 0.5; wshot s3 '^Sound$'

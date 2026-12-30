@@ -1,0 +1,150 @@
+# Boots ZigguratOS from a USB stick or a disc.
+# Only the stick it started from is ever written to. Every other disk is set to read-only first.
+
+Z=/run/ziggurat
+LABEL=ZIGGURATOS
+
+say() { printf '  %s\n' "$*" > /dev/console; }
+
+fail() {
+	printf '\033[31m\n  %s\033[34m\n\n' "$*" > /dev/console
+	panic "ZigguratOS could not start"
+}
+
+# The disk that a partition belongs to: sdb1 -> sdb
+disk_of() {
+	p=$(readlink -f "/sys/class/block/$1")
+	if [ -e "$p/partition" ]; then p=${p%/*}; fi
+	echo "${p##*/}"
+}
+
+find_stick() {
+	parts= whole=
+	for d in $(blkid -t LABEL=$LABEL -o device 2>/dev/null); do
+		if [ -e "/sys/class/block/${d##*/}/partition" ]; then parts="$parts $d"; else whole="$whole $d"; fi
+	done
+	for d in $parts $whole; do
+		fs=$(blkid -p -o value -s TYPE "$d" 2>/dev/null)
+		case $fs in iso9660|vfat|exfat|udf) ;; *) continue ;; esac
+		mount -t "$fs" -o ro,noatime "$d" $Z/medium 2>/dev/null || continue
+		if [ "$(cat $Z/medium/ziggurat/id 2>/dev/null)" = "$(cat /conf/ziggurat-id)" ]; then
+			stick=$d stick_fs=$fs
+			return 0
+		fi
+		umount $Z/medium
+	done
+	return 1
+}
+
+lock_other_disks() {
+	for b in /sys/class/block/*; do
+		n=${b##*/}
+		case $n in sd*|nvme*|vd*|hd*|mmcblk*) ;; *) continue ;; esac
+		case $(readlink -f "$b") in */usb[0-9]*) continue ;; esac
+		[ "$(disk_of "$n")" = "$disk" ] && continue
+		blockdev --setro "/dev/$n"
+	done
+}
+
+# Stick written as a whole image: keep files in the empty space behind the system.
+save_in_partition() {
+	for q in /sys/class/block/"$disk"/*/partition; do
+		p=${q%/partition}; p=/dev/${p##*/}
+		if [ "$(blkid -p -o value -s LABEL "$p" 2>/dev/null)" = ZIGSAVE ]; then
+			e2fsck -p "$p" >/dev/null 2>&1
+			mount -t ext4 -o noatime "$p" $Z/save && return 0
+			why="the save area on the stick is damaged"
+			return 1
+		fi
+	done
+	dev=/dev/$disk
+	[ "$(cat /sys/class/block/"$disk"/ro)" = 1 ] && { why="the USB stick is write-protected"; return 1; }
+	last=$(sfdisk -l -q -o end "$dev" 2>/dev/null | tail -n +2 | sort -n | tail -n 1 | tr -d ' ')
+	[ "$last" ] || { why="the stick's layout is not the expected one"; return 1; }
+	ss=$(blockdev --getss "$dev"); size=$(blockdev --getsize64 "$dev")
+	start=$(( (last + 4096) / 4096 * 4096 ))
+	[ $(( size - start * ss )) -ge 268435456 ] || { why="the USB stick has no free space"; return 1; }
+	say "First start: making room to save ..."
+	before=$(ls -d /sys/class/block/"$disk"/*/partition | wc -l)
+	gnudd if="$dev" of=/tmp/mbr bs=1 skip=462 count=48 2>/dev/null
+	echo "start=$start, type=0FC63DAF-8483-4772-8E79-3D69D8477DE4, name=ZIGSAVE" | sfdisk --no-reread -q -a "$dev" >/dev/null 2>&1
+	gnudd if=/tmp/mbr of="$dev" bs=1 seek=462 count=48 conv=notrunc 2>/dev/null
+	partx -u "$dev" >/dev/null 2>&1 || partx -a "$dev" >/dev/null 2>&1
+	udevadm settle
+	new=
+	for q in /sys/class/block/"$disk"/*/start; do
+		[ "$(cat "$q")" = $(( start * ss / 512 )) ] && { new=${q%/start}; new=/dev/${new##*/}; }
+	done
+	after=$(ls -d /sys/class/block/"$disk"/*/partition | wc -l)
+	if [ -z "$new" ] || [ ! -b "$new" ] || [ "$after" -le "$before" ]; then why="the stick would not take a save area"; return 1; fi
+	mkfs.ext4 -q -F -m 1 -L ZIGSAVE "$new" >/dev/null 2>&1 && mount -t ext4 -o noatime "$new" $Z/save && return 0
+	why="the save area could not be prepared"
+	return 1
+}
+
+# Stick written file by file (FAT): keep files inside one big file.
+save_in_file() {
+	mount -o remount,rw $Z/medium 2>/dev/null || { why="the USB stick is write-protected"; return 1; }
+	f=$Z/medium/ziggurat/save.img
+	if [ ! -s "$f" ]; then
+		set -- $(stat -f -c '%a %S' $Z/medium)
+		mb=$(( ${1:-0} * ${2:-0} / 1048576 - 200 )); [ $mb -gt 3000 ] && mb=3000
+		[ $mb -ge 256 ] || { why="the USB stick has no free space"; return 1; }
+		i=0
+		: > "$f.new"
+		while [ $i -lt $mb ]; do
+			gnudd if=/dev/zero bs=1M count=50 status=none >> "$f.new" 2>/dev/null || { rm -f "$f.new"; why="the USB stick is full"; return 1; }
+			i=$(( i + 50 ))
+			printf '\r  First start: making room ... %3d%% ' $(( i * 100 / mb > 100 ? 100 : i * 100 / mb )) > /dev/console
+		done
+		echo > /dev/console
+		mkfs.ext4 -q -F -m 1 -L ZIGSAVE "$f.new" >/dev/null 2>&1 && mv "$f.new" "$f" && sync
+	fi
+	loop=$(losetup -f --show "$f") || { why="the save file could not be opened"; return 1; }
+	e2fsck -p "$loop" >/dev/null 2>&1
+	mount -t ext4 -o noatime "$loop" $Z/save && return 0
+	why="the save file on the stick is damaged"
+	return 1
+}
+
+mountroot() {
+	nosave=
+	for x in $(cat /proc/cmdline); do
+		case $x in nosave) nosave=1 ;; esac
+	done
+	mkdir -p $Z/medium $Z/system $Z/save
+	for m in loop squashfs overlay isofs vfat nls_cp437 nls_iso8859-1 nls_utf8 ext4 usb-storage uas sd_mod sr_mod; do modprobe -q $m; done
+
+	i=0
+	until find_stick; do
+		i=$(( i + 1 ))
+		[ $i = 5 ] && say "Looking for the USB stick ..."
+		[ $i -gt 60 ] && fail "The USB stick (or disc) with ZigguratOS was not found. Try another USB port."
+		sleep 1
+		udevadm settle --timeout=5
+	done
+	disk=$(disk_of "${stick##*/}")
+	echo "$disk" > $Z/disk
+	lock_other_disks
+
+	mount -t squashfs -o ro,loop,threads=multi $Z/medium/ziggurat/system.squashfs $Z/system 2>/dev/null ||
+		mount -t squashfs -o ro,loop $Z/medium/ziggurat/system.squashfs $Z/system ||
+		fail "The system file on the stick is damaged. Write the stick again."
+
+	why="you picked \"Start without saving\""
+	saved=
+	if [ -z "$nosave" ]; then
+		why="it started from a disc"
+		case $stick_fs in
+		iso9660|udf) [ -e "/sys/class/block/${stick##*/}/partition" ] && save_in_partition && saved=1 ;;
+		*) save_in_file && saved=1 ;;
+		esac
+	fi
+	if [ -z "$saved" ]; then
+		mount -t tmpfs -o mode=755,size=60% tmpfs $Z/save
+		echo "$why" > $Z/nosave
+	fi
+	mkdir -p $Z/save/changes $Z/save/work
+	mount -t overlay -o lowerdir=$Z/system,upperdir=$Z/save/changes,workdir=$Z/save/work overlay "${rootmnt}" ||
+		fail "The files on the stick could not be opened."
+}

@@ -1,0 +1,5 @@
+/* Firefox's own pages in the same colours. Real websites are left as their makers designed them. */
+@-moz-document url-prefix("about:"), url-prefix("file:///start.html") {
+  :root { --newtab-background-color: #fff !important; --newtab-background-color-secondary: #fff !important; --newtab-text-primary-color: #00a !important;
+          --in-content-page-background: #fff !important; --in-content-page-color: #00a !important; }
+}

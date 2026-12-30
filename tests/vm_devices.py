@@ -1,0 +1,25 @@
+# Test sound, volume keys, screenshots, and a USB stick being plugged in and out.
+v = VM('dev', mem=1500)
+time.sleep(6); v.key('ret')
+if v.wait_shell() and v.wait_desktop():
+    time.sleep(2)
+    v.user('wpctl status | sed -n "/Sinks/,/Sources/p"; pactl get-sink-volume @DEFAULT_SINK@ | head -1')
+    v.key('volumeup', 'volumeup', 'volumeup'); time.sleep(0.6); v.user('pactl get-sink-volume @DEFAULT_SINK@ | head -1')
+    v.key('audiomute'); time.sleep(0.6); v.user('pactl get-sink-mute @DEFAULT_SINK@'); v.key('audiomute'); time.sleep(0.4)
+    v.user('zigui sound & sleep 2'); v.shot('n1-sound')
+    v.user('paplay /usr/local/share/ziggurat/test.wav; echo played $?')
+    v.key('print'); time.sleep(1.5); v.shot('n2-printscreen'); v.user('ls -la ~/Pictures')
+    # a USB stick with one photo on it
+    img = v.d + '/photos.img'
+    if os.path.exists(img): os.remove(img)
+    run('mkfs.vfat', '-n', 'PHOTOS', '-C', img, '65536')
+    run('mcopy', '-i', img, '/work/grubtheme/back.png', '::/temple.png')
+    v.qmp('blockdev-add', driver='raw', **{'node-name': 'ph', 'file': {'driver': 'file', 'filename': img}})
+    v.qmp('device_add', driver='usb-storage', id='ph1', bus='xhci.0', drive='ph', removable=True); time.sleep(3)
+    v.user('ls -la ~/USB ~/USB/PHOTOS; echo hello > ~/USB/PHOTOS/from-ziggurat.txt; sync; echo wrote $?')
+    v.user('open-file ~/USB/PHOTOS/temple.png & sleep 2'); v.shot('n3-photo'); v.key('q'); time.sleep(0.5)
+    v.qmp('device_del', id='ph1'); time.sleep(2.5)
+    v.user('ls ~/USB 2>&1; echo checked'); v.sh('systemctl --failed --no-legend; systemctl list-units "usb-disk@*" --no-legend')
+v.stop()
+print(run('mdir', '-i', v.d + '/photos.img', '::/'))
+print(subprocess.run(['ffmpeg', '-hide_banner', '-i', v.wav, '-af', 'volumedetect', '-f', 'null', '-'], capture_output=True, text=True).stderr.split('Output')[-1][-420:])

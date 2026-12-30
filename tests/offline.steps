@@ -1,0 +1,2 @@
+# needs fakes offline
+sleep 4; echo "early: $(xdotool search --name "^WiFi$" | wc -l) WiFi windows"; sleep 5; echo "after 14 s: $(xdotool search --name "^WiFi$" | wc -l) WiFi windows"; shot auto-wifi

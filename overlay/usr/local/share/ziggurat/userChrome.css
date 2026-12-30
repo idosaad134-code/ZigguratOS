@@ -1,0 +1,51 @@
+/* Firefox in 16 colours: white paper, blue ink, square corners, text buttons. */
+:root {
+  --z-font: "Px IBM CGA", "DejaVu Sans Mono", monospace;
+  --toolbox-bgcolor: #aaa !important; --toolbox-bgcolor-inactive: #aaa !important; --toolbar-bgcolor: #fff !important;
+  --toolbar-color: #00a !important; --toolbar-field-background-color: #fff !important; --toolbar-field-color: #000 !important;
+  --toolbar-field-focus-background-color: #fff !important; --toolbar-field-focus-color: #000 !important;
+  --toolbarbutton-border-radius: 0 !important; --tab-border-radius: 0 !important; --arrowpanel-border-radius: 0 !important;
+  --urlbar-border-radius: 0 !important; --button-border-radius: 0 !important; --border-radius-small: 0 !important;
+  --border-radius-medium: 0 !important; --border-radius-large: 0 !important; --border-radius-xlarge: 0 !important;
+  --toolbarbutton-hover-background: #ff5 !important; --toolbarbutton-active-background: #ff5 !important;
+  --tab-hover-background-color: #ff5 !important; --tab-selected-bgcolor: #fff !important; --tab-selected-textcolor: #00a !important;
+  --arrowpanel-background: #fff !important; --arrowpanel-color: #00a !important; --arrowpanel-border-color: #a0a !important;
+  --panel-item-hover-bgcolor: #ff5 !important; --urlbarView-highlight-background: #ff5 !important; --urlbarView-highlight-color: #a00 !important;
+  --urlbarView-hover-background: #ff5 !important; --focus-outline-color: #00a !important; --color-accent-primary: #00a !important;
+  accent-color: #00a !important;
+}
+* { font-family: var(--z-font) !important; border-radius: 0 !important; box-shadow: none !important; text-shadow: none !important; transition: none !important; }
+#navigator-toolbox, #navigator-toolbox *, #main-window menupopup *, panel *, #sidebar-main * { font-size: @FS@px !important; }
+#navigator-toolbox { background: #aaa !important; border-bottom: 2px solid #00a !important; }
+
+/* tabs */
+#TabsToolbar { background: #aaa !important; padding: 0 !important; }
+.tabbrowser-tab { padding-inline: 0 !important; margin: 0 !important; color: #555 !important; }
+.tab-background { margin: 0 !important; border: 0 !important; outline: 0 !important; background: #aaa !important; }
+.tabbrowser-tab[selected] .tab-background { background: #fff !important; }
+.tabbrowser-tab[selected] { color: #00a !important; }
+.tabbrowser-tab:hover .tab-background { background: #ff5 !important; }
+.tabbrowser-tab:hover { color: #a00 !important; }
+.tab-close-button { color: #a00 !important; }
+#alltabs-button, #sidebar-button, #fxa-toolbar-menu-button, #tabs-newtab-button image { display: none !important; }
+#tabs-newtab-button::before, #new-tab-button::before { content: "[+]"; color: #a00; padding: 0 8px; align-self: center; }
+
+/* address row */
+#nav-bar { background: #fff !important; border: 0 !important; }
+#urlbar-background, .urlbar-background { background: #fff !important; border: 2px solid #00a !important; outline: 0 !important; }
+#urlbar[focused] .urlbar-background, #urlbar[focused] #urlbar-background { outline: 2px solid #ff5 !important; }
+#back-button image, #forward-button image, #reload-button image, #stop-button image, #home-button image,
+#back-button .toolbarbutton-icon, #forward-button .toolbarbutton-icon, #reload-button .toolbarbutton-icon, #stop-button .toolbarbutton-icon,
+#home-button .toolbarbutton-icon { display: none !important; }
+/* the menu opens from this icon, so it has to stay: just make it too small to see */
+#PanelUI-menu-button .toolbarbutton-badge-stack { opacity: 0 !important; width: 1px !important; min-width: 1px !important; padding: 0 !important; margin: 0 !important; overflow: hidden !important; }
+#back-button::before { content: "[◄]"; } #forward-button::before { content: "[►]"; } #reload-button::before { content: "[O]"; }
+#stop-button::before { content: "[X]"; color: #a00; } #home-button::before { content: "[Home]"; } #PanelUI-menu-button::before { content: "[MENU]"; color: #a00; }
+#back-button, #forward-button, #reload-button, #stop-button, #home-button, #PanelUI-menu-button { padding: 0 2px !important; align-items: center !important; }
+#back-button[disabled]::before, #forward-button[disabled]::before { color: #aaa; }
+#back-button:not([disabled]):hover, #forward-button:not([disabled]):hover, #reload-button:hover, #stop-button:hover, #home-button:hover, #PanelUI-menu-button:hover { background: #ff5 !important; }
+
+/* menus, status text */
+menupopup, panel { --panel-border-color: #a0a !important; --panel-background: #fff !important; --panel-color: #00a !important; --panel-shadow: none !important; }
+menupopup > menuitem[_moz-menuactive], menupopup > menu[_moz-menuactive] { background: #ff5 !important; color: #a00 !important; }
+#statuspanel-label { background: #ff5 !important; color: #00a !important; border: 2px solid #00a !important; font-size: @FS@px !important; }

@@ -1,0 +1,2 @@
+# The boot script mounts everything. Disks inside the PC are left alone on purpose.
+tmpfs /tmp tmpfs nosuid,nodev 0 0

@@ -1,0 +1,7 @@
+# Lets Firefox build its own sandbox. (The profile Ubuntu ships does not catch Mozilla's Firefox here.)
+abi <abi/4.0>,
+include <tunables/global>
+
+profile ziggurat-firefox /usr/lib/firefox/firefox* flags=(unconfined) {
+  userns,
+}

@@ -1,0 +1,5 @@
+# needs fakes
+sleep 1; type_ "dir"; key Return; sleep 0.8; type_ "wifi"; key Return; sleep 1.5; key Escape; sleep 0.4; type_ "help"; key Return; sleep 0.8; shot m1-cmds
+type_ "clear; cd /etc; cd ~/Documents; calc 200+10%; ls -la ~ | head -5; play --ao=null --end=1.2 /usr/local/share/ziggurat/test.wav"; key Return; sleep 3; shot m2-cmds
+xdotool key Super_L; sleep 0.8; key F9; sleep 1; shot m3-more; key Escape
+type_ "clear; nmtui"; key Return; sleep 1.2; shot m4-nmtui; key Escape; sleep 0.3

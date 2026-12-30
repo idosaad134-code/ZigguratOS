@@ -1,0 +1,20 @@
+#!/bin/bash
+# Collects technical details in one file, for getting help. WiFi names and hardware addresses are left out.
+out=~/Report.txt
+{
+    echo "ZigguratOS 1.0 report, $(date '+%F %T')"
+    echo; echo "== started with"; cat /proc/cmdline
+    echo; echo "== PC"; cat /sys/class/dmi/id/{sys_vendor,product_name,board_name,bios_version} 2>/dev/null
+    echo; echo "== cards and drivers"; lspci -nnk
+    echo; echo "== USB"; lsusb
+    echo; echo "== disks"; lsblk -o NAME,SIZE,RO,FSTYPE,TRAN
+    echo; echo "== screens"; xrandr --listproviders; xrandr --current | head -20
+    echo; echo "== desktop"; tail -60 ~/.local/share/ziggurat/desktop.log
+    echo; echo "== screen program"; grep -hE '\((EE|WW)\)|Driver|modeset|NVIDIA' ~/.local/share/xorg/Xorg.*.log | tail -80
+    echo; echo "== sound"; pactl list short sinks
+    echo; echo "== network devices"; nmcli -t -f DEVICE,TYPE,STATE dev
+    echo; echo "== kernel"; sudo dmesg | tail -500
+    echo; echo "== warnings this time"; sudo journalctl -b -p warning --no-pager | tail -80
+    echo; echo "== warnings last time"; sudo journalctl -b -1 -p warning --no-pager 2>/dev/null | tail -80
+} 2>&1 | grep -vE 'NetworkManager\[|wpa_supplicant\[|SSID|ssid' | sed -E 's/([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}/xx:xx:xx:xx:xx:xx/g' > "$out"
+printf 'Saved as \e[31mReport.txt\e[0m in your Home folder. Attach it when you ask for help.\n'

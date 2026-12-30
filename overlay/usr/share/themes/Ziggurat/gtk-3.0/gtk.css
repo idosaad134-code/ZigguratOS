@@ -1,0 +1,27 @@
+/* White paper, blue ink, square corners. */
+@import url("resource:///org/gtk/libgtk/theme/Adwaita/gtk-contained.css");
+@define-color theme_bg_color #ffffff;
+@define-color theme_fg_color #0000aa;
+@define-color theme_base_color #ffffff;
+@define-color theme_text_color #0000aa;
+@define-color theme_selected_bg_color #ffff55;
+@define-color theme_selected_fg_color #aa0000;
+@define-color borders #0000aa;
+@define-color insensitive_fg_color #555555;
+* { border-radius: 0; box-shadow: none; text-shadow: none; -gtk-icon-shadow: none; }
+window, dialog, .background { background: #ffffff; color: #0000aa; }
+button { background: #ffffff; color: #0000aa; border: 2px solid #0000aa; }
+button:hover { background: #ffff55; color: #aa0000; }
+button:active, button:checked { background: #0000aa; color: #ffffff; }
+button:disabled { color: #aaaaaa; border-color: #aaaaaa; }
+entry, textview text, treeview.view { background: #ffffff; color: #000000; }
+entry { border: 2px solid #0000aa; }
+*:selected, treeview.view:selected, menuitem:hover, entry selection { background: #ffff55; color: #aa0000; }
+menu, .menu, popover { background: #ffffff; color: #0000aa; border: 2px solid #aa00aa; }
+headerbar, toolbar, .titlebar, placessidebar list { background: #ffffff; color: #0000aa; border-color: #0000aa; }
+scrollbar { background: #aaaaaa; }
+scrollbar slider { background: #0000aa; min-width: 12px; min-height: 24px; border: 0; margin: 0; }
+tooltip, tooltip * { background: #ffff55; color: #000000; }
+#xfwm4-tabwin { background: #ffffff; border: 4px double #0000aa; padding: 12px; -XfwmTabwinWidget-icon-size: 48; }
+#xfwm4-tabwin button { border: 0; padding: 8px; }
+#xfwm4-tabwin label { color: #0000aa; }

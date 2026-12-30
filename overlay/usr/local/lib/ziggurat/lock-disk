@@ -1,0 +1,9 @@
+#!/bin/sh
+# Makes one disk or partition read-only, unless it is a USB disk or the one we started from.
+n=$1
+p=$(readlink -f "/sys/class/block/$n") || exit 0
+case $p in */usb[0-9]*) exit 0;; esac
+d=$n
+[ -e "$p/partition" ] && { d=${p%/*}; d=${d##*/}; }
+[ "$d" = "$(cat /run/ziggurat/disk 2>/dev/null)" ] && exit 0
+blockdev --setro "/dev/$n"

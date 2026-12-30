@@ -1,0 +1,7 @@
+sleep 1; shot 01-start
+type_ "help"; key Return; sleep 0.6; type_ "dir"; key Return; sleep 0.8; type_ "calc 1920*1080"; key Return; sleep 0.6; shot 02-terminal
+xdotool key Super_L; sleep 1; shot 03-menu; key F5; sleep 1
+for k in 1 2 plus 3 asterisk 4 Return; do key $k; done; shot 04-calc
+xdotool key Super_L; sleep 0.8; key F6; sleep 1; key Right; sleep 1.2; key Down; sleep 0.8; shot 05-snake; key space
+xdotool key Super_L; sleep 0.8; key F9; sleep 1; shot 06-more; key Escape
+xdotool key Super_L; sleep 0.8; key F10; sleep 1; shot 07-power; key Escape

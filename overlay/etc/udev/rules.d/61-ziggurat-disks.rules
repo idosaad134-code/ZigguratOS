@@ -1,0 +1,4 @@
+# Disks inside the PC (where Windows lives) are switched to read-only.
+ACTION=="add|change", SUBSYSTEM=="block", KERNEL=="nvme*|sd*|vd*|hd*|mmcblk*", RUN+="/usr/local/lib/ziggurat/lock-disk %k"
+# USB sticks and USB disks that get plugged in show up in Files.
+ACTION=="add", SUBSYSTEM=="block", ENV{ID_BUS}=="usb", ENV{ID_FS_USAGE}=="filesystem", ENV{ID_FS_LABEL}!="ZIGGURATOS|ZIGSAVE|ZIGEFI", TAG+="systemd", ENV{SYSTEMD_WANTS}+="usb-disk@%k.service"

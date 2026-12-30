@@ -1,0 +1,7 @@
+go web; sleep 7
+where 'Mozilla Firefox'
+click $((X+WIDTH-40)) $((Y+54)) 1 1.8; shot k1-menu; key Escape; sleep 0.3
+click $((X+500)) $((Y+700)) 3 1.2; shot k2-right; key Escape; sleep 0.3
+key ctrl+o; sleep 2; shot k3-open; key Escape; sleep 0.4
+key ctrl+l; type_ "ziggurat"; sleep 1.6; shot k4-typing; key Escape; key Escape
+key ctrl+t; sleep 2; shot k5-newtab

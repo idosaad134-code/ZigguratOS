@@ -1,0 +1,7 @@
+# needs fakes
+sleep 0.5; go zigui wifi; sleep 2; wshot w1 '^WiFi$'
+key Down; key Return; sleep 0.4; type_ "wrongpass"; wshot w2 '^WiFi$'
+key Return; sleep 2; wshot w3 '^WiFi$'
+type_ "sunflower9"; key Return; sleep 0.5; wshot w4 '^WiFi$'; sleep 4; wshot w5 '^WiFi$'; import -window root -crop 700x26+1220+0 +repage $SHOTS/w6.png
+key Escape; go zigui sound; sleep 1.5; wshot s1 '^Sound$'
+at '^Sound$' 116 36; sleep 1; at '^Sound$' 60 51; sleep 1.5; wshot s2 '^Sound$'

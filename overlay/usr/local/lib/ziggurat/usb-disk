@@ -1,0 +1,31 @@
+#!/bin/bash
+# Opens a USB disk under ~/USB when it is plugged in, and tidies up when it is pulled out.
+dev=/dev/$2
+base=/home/user/USB
+note=/run/ziggurat/usb-$2
+case $1 in
+open)
+    label=$(blkid -o value -s LABEL "$dev" | tr -cd 'A-Za-z0-9 ._-')
+    fs=$(blkid -o value -s TYPE "$dev")
+    dir=$base/${label:-$2}
+    [ -e "$dir" ] && dir="$dir-$2"
+    install -d -o user -g user "$base" "$dir"
+    case $fs in
+        vfat|exfat) opt=uid=1000,gid=1000,utf8 ;;
+        ntfs) fs=ntfs3 opt=uid=1000,gid=1000 ;;
+        *) opt=defaults ;;
+    esac
+    [ "$fs" = exfat ] && opt=uid=1000,gid=1000
+    if mount -t "$fs" -o "$opt,nosuid,nodev,noatime" "$dev" "$dir" || mount -t "$fs" -o "$opt,nosuid,nodev,ro" "$dev" "$dir"; then
+        echo "$dir" > "$note"
+    else
+        rmdir "$dir"
+        exit 1
+    fi ;;
+close)
+    dir=$(cat "$note" 2>/dev/null) || exit 0
+    umount "$dir" 2>/dev/null || umount -l "$dir"
+    rmdir "$dir" "$base" 2>/dev/null
+    rm -f "$note" ;;
+esac
+exit 0

@@ -1,0 +1,2 @@
+go web; sleep 9; shot f1-home
+go web "https://en.wikipedia.org/wiki/Ziggurat"; sleep 8; shot f2-wiki

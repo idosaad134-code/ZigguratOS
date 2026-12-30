@@ -1,0 +1,10 @@
+[Unit]
+Description=Open the USB disk %I in the Files app
+BindsTo=dev-%i.device
+After=dev-%i.device
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/lib/ziggurat/usb-disk open %I
+ExecStop=/usr/local/lib/ziggurat/usb-disk close %I

@@ -1,0 +1,51 @@
+#!/bin/bash
+# Starts the desktop. If the graphics driver can't do it, tries simpler ways before giving up.
+mkdir -p ~/.local/share/ziggurat
+log=~/.local/share/ziggurat/desktop.log
+: > "$log"
+printf '\033[?25l'
+# A graphics driver can need a few seconds to load. Starting the desktop before that means it opens on
+# the firmware's plain picture, which then disappears when the real driver takes over: a black screen.
+wait_for_graphics() {
+    grep -qw nomodeset /proc/cmdline && return
+    local d i waiting began=$SECONDS
+    udevadm settle --timeout=20          # all drivers that were going to load have now been tried
+    for ((i = 0; i < 25; i++)); do
+        waiting=
+        for d in /sys/bus/pci/devices/*; do
+            [[ $(< "$d/class") == 0x03* ]] || continue
+            [ -d "$d/drm" ] && continue
+            [ "$(modprobe -b -R "$(< "$d/modalias")" 2>/dev/null)" ] && waiting="$waiting ${d##*/}"
+        done
+        [ -z "$waiting" ] && break
+        sleep 0.2
+    done
+    echo "graphics ready after $((SECONDS - began)) s${waiting:+, no driver took:$waiting}" >> "$log"
+}
+
+try() {
+    local began=$SECONDS
+    echo "=== $(date '+%F %T') starting: ${*:-normal}" >> "$log"
+    startx /usr/local/bin/ziggurat-session -- vt1 -keeptty -nolisten tcp "$@" >> "$log" 2>&1
+    [ $((SECONDS - began)) -ge 20 ]          # it ran for a while: that counts as working
+}
+wait_for_graphics
+for way in "" "-config ziggurat-safe.conf" "-config ziggurat-basic.conf"; do
+    # shellcheck disable=SC2086
+    try $way && exit 0
+done
+printf '\033[?25h\033[2J\033[H'
+cat <<'MSG'
+
+  The desktop could not start on this screen.
+
+  You can still use the system here. Useful commands:
+    nmtui                 connect to WiFi
+    ziggurat-start        try the desktop again
+    off                   turn the PC off
+
+  Or restart and pick "Safe graphics" in the first menu.
+  What went wrong is written in ~/.local/share/ziggurat/desktop.log
+
+MSG
+exec bash

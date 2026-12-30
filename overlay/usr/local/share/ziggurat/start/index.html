@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Start</title>
+<style>
+  body { margin: 0; background: #fff; color: #00a; font: 16px/24px "Px IBM CGA", monospace; }
+  main { max-width: 832px; margin: 48px auto; padding: 0 16px; }
+  .big { font-size: 48px; line-height: 56px; margin: 0; white-space: nowrap; text-shadow: 3px 3px 0 #aaa; }
+  .big span:nth-child(8n+1) { color: #a00 } .big span:nth-child(8n+2) { color: #f55 }
+  .big span:nth-child(8n+3) { color: #a50 } .big span:nth-child(8n+4) { color: #0a0 }
+  .big span:nth-child(8n+5) { color: #0aa } .big span:nth-child(8n+6) { color: #00a }
+  .big span:nth-child(8n+7) { color: #a0a } .big span:nth-child(8n+8) { color: #f5f }
+  p { margin: 16px 0; }
+  form { display: flex; margin: 32px 0; }
+  input { flex: 1; min-width: 0; font: inherit; color: #000; background: #fff; border: 2px solid #00a; padding: 10px 12px; border-radius: 0; }
+  button { font: inherit; color: #fff; background: #00a; border: 2px solid #00a; padding: 10px 16px; cursor: pointer; border-radius: 0; }
+  input:focus, button:focus-visible, a:focus-visible { outline: 4px solid #ff5; outline-offset: 0; }
+  button:hover { background: #ff5; color: #a00; }
+  ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; }
+  li a { display: block; padding: 14px 12px; border: 6px double currentColor; text-decoration: none; }
+  li a:hover { background: #ff5; }
+  .r { color: #a00 } .b { color: #00a } .g { color: #0a0 } .p { color: #a0a } .c { color: #088 } .o { color: #a50 }
+  small { display: block; font-size: 16px; color: #555; }
+</style>
+</head>
+<body>
+<main>
+  <p class="big" aria-label="ZigguratOS"><span>Z</span><span>i</span><span>g</span><span>g</span><span>u</span><span>r</span><span>a</span><span>t</span><span>O</span><span>S</span></p>
+  <form action="https://www.google.com/search">
+    <input name="q" autofocus aria-label="Search the web" placeholder="Search the web">
+    <button>Search</button>
+  </form>
+  <ul>
+    <li><a class="r" href="https://www.youtube.com/">YouTube<small>videos</small></a></li>
+    <li><a class="b" href="https://mail.google.com/">Gmail<small>email</small></a></li>
+    <li><a class="g" href="https://web.whatsapp.com/">WhatsApp<small>messages</small></a></li>
+    <li><a class="p" href="https://en.wikipedia.org/">Wikipedia<small>look things up</small></a></li>
+    <li><a class="c" href="https://www.google.com/maps">Maps<small>find a place</small></a></li>
+    <li><a class="o" href="https://templeos.org/">TempleOS<small>where the look comes from</small></a></li>
+  </ul>
+</main>
+</body>
+</html>

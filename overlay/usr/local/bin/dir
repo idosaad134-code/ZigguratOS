@@ -1,0 +1,18 @@
+#!/bin/bash
+# dir [folder]
+cd "${1:-.}" || exit 1
+printf '\033[90mDATE     TIME     SIZE NAME\033[0m\n'
+shopt -s nullglob
+{ for f in */; do echo "${f%/}"; done; for f in *; do [ -d "$f" ] || echo "$f"; done; } | while IFS= read -r f; do
+    read -r when size < <(stat -L -c '%Y %s' -- "$f" 2>/dev/null)
+    printf -v day '%(%m/%d/%y %H:%M)T' "${when:-0}"
+    if [ -d "$f" ]; then size='<DIR>' col=31
+    else
+        if [ "${size:-0}" -ge 1073741824 ]; then size=$((size * 10 / 1073741824)); size="${size%?}.${size: -1}G"
+        elif [ "${size:-0}" -ge 1048576 ]; then size=$((size * 10 / 1048576)); size="${size%?}.${size: -1}M"
+        elif [ "${size:-0}" -ge 1024 ]; then size=$((size * 10 / 1024)); size="${size%?}.${size: -1}K"; fi
+        case ${f,,} in *.txt|*.md) col=32;; *.mp3|*.wav|*.ogg|*.flac|*.mp4|*.mkv|*.webm) col=95;; *.png|*.jpg|*.jpeg|*.gif) col=36;;
+            *) [ -x "$f" ] && col=92 || col=35;; esac
+    fi
+    printf '\033[36m%s \033[33m%6s \033[%dm%s\033[0m\n' "$day" "$size" "$col" "$f"
+done

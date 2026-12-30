@@ -1,0 +1,30 @@
+[Midnight-Commander]
+skin=ziggurat
+use_internal_edit=false
+use_internal_view=true
+confirm_delete=true
+confirm_exit=false
+confirm_execute=false
+auto_save_setup=true
+mouse_repeat_rate=100
+double_click_speed=350
+drop_menus=true
+clipboard_store=xclip -selection clipboard
+clipboard_paste=xclip -selection clipboard -o
+
+[Layout]
+message_visible=false
+keybar_visible=true
+xterm_title=false
+command_prompt=true
+menubar_visible=true
+free_space=true
+
+[Panels]
+show_dot_files=false
+show_backups=false
+navigate_with_arrows=true
+mix_all_files=false
+kilobyte_si=false
+mouse_move_pages=true
+filetype_mode=true

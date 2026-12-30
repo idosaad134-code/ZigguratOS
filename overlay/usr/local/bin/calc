@@ -1,0 +1,4 @@
+#!/bin/sh
+# calc            opens the calculator
+# calc 12*7       prints the answer
+exec zigui calc "$@"

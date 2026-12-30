@@ -1,0 +1,59 @@
+#!/bin/bash
+# Choose your time zone and keyboard languages. Run it again any time to change them.
+r=$'\e[31m' g=$'\e[32m' b=$'\e[34m' d=$'\e[90m' n=$'\e[0m'
+
+# pick "code<TAB>name" ...    shows a numbered list, leaves the chosen code in $picked
+pick() {
+    local list=("$@") i count=$#
+    [ $count = 0 ] && { echo "  ${d}Nothing found, try another word.$b"; return 1; }
+    for ((i = 0; i < count && i < 15; i++)); do printf '  %s%2d%s  %s\n' "$r" $((i + 1)) "$b" "${list[i]#*$'\t'}"; done
+    [ $count -gt 15 ] && echo "  ${d}and $((count - 15)) more. Type a longer word to see fewer.$b"
+    read -rp "Number (or just Enter to search again): " i
+    [[ $i =~ ^[0-9]+$ ]] && [ "$i" -ge 1 ] && [ "$i" -le $((count < 15 ? count : 15)) ] || return 1
+    picked=${list[i - 1]%%$'\t'*}
+    chosen_name=${list[i - 1]#*$'\t'}
+}
+
+zones() {
+    awk -F'\t' 'FNR == NR { if ($0 !~ /^#/) land[$1] = $2; next }
+        !/^#/ { city = $3; sub(/.*\//, "", city); gsub("_", " ", city); print $3 "\t" city ", " land[$1] }' \
+        /usr/share/zoneinfo/iso3166.tab /usr/share/zoneinfo/zone.tab | sort -t$'\t' -k2
+}
+
+keyboards() {
+    sed -n '/^! layout/,/^$/{/^!/d;/^$/d;s/^ *\([^ ]*\)  *\(.*\)$/\1\t\2/p}' /usr/share/X11/xkb/rules/evdev.lst | sort -t$'\t' -k2
+}
+
+printf '%s\n%s1. Time zone%s  (now: %s)\n' "$b" "$r" "$b" "$(timedatectl show -p Timezone --value)"
+while read -rp "Type a big city or your country (or just Enter to keep it): " word && [ "$word" ]; do
+    mapfile -t found < <(zones | grep -iF -- "$word")
+    pick "${found[@]}" || continue
+    sudo timedatectl set-timezone "$picked" && echo "${g}Set to $chosen_name. It's $(TZ=$picked date +%H:%M) there now.$b"
+    break
+done
+
+printf '\n%s2. Keyboard%s\n' "$r" "$b"
+codes=() names=()
+while [ ${#codes[@]} -lt 4 ]; do
+    if [ ${#codes[@]} = 0 ]; then ask="Type your keyboard's language, like german (or just Enter to keep it): "
+    else ask="Another language to switch to? (or just Enter if you're done): "; fi
+    read -rp "$ask" word && [ "$word" ] || break
+    mapfile -t found < <(keyboards | grep -iF -- "$word")
+    pick "${found[@]}" || continue
+    # Commands and passwords need Latin letters, so those keyboards get English in front.
+    case $picked in
+        il|ru|ua|by|bg|mk|rs|gr|ara|iq|sy|af|ir|am|ge|in|bd|np|lk|th|kh|la|mm|mn|kz|kg|tj|pk|dz|et|mv)
+            [ ${#codes[@]} = 0 ] && { codes=(us) names=("English (US)"); } ;;
+    esac
+    codes+=("$picked") names+=("$chosen_name")
+    echo "${g}Added $chosen_name.$b"
+done
+if [ ${#codes[@]} -gt 0 ]; then
+    mkdir -p ~/.config
+    (IFS=,; echo "${codes[*]}") > ~/.config/keyboards
+    [ "$DISPLAY" ] && setxkbmap -layout "$(cat ~/.config/keyboards)" -option '' -option grp:alt_shift_toggle
+    [ ${#codes[@]} -gt 1 ] && echo "${g}Alt+Shift switches between them.$b"
+fi
+touch ~/.config/ziggurat-setup-done
+pkill -f '^zigui bar'           # the bars come straight back, with the right time and keyboard button
+printf '\n%sAll set.%s For WiFi, click it in the top bar. For speakers, click the volume.%s\n\n' "$g" "$b" "$n"

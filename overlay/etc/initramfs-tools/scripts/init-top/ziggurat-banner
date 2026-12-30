@@ -1,0 +1,10 @@
+#!/bin/sh
+# Fits in 40 columns, because some screens start out very small.
+[ "$1" = prereqs ] && exit 0
+e=$(printf '\033')
+s="$e[0;33m" w="$e[0;37m" b="$e[0;34m"
+printf '%s\n' "$e[2J$e[H" "" \
+	"       ${s}▄$e[0;36m▐▌${s}▄" \
+	"     ${s}▄██${w}▐▌${s}██▄" \
+	"   ${s}▄████${w}▐▌${s}████▄    $e[0;31mZ $e[0;91mi $e[0;33mg $e[0;32mg $e[0;36mu $e[0;34mr $e[0;35ma $e[0;95mt $e[0;31mO $e[0;91mS" \
+	" ${s}▄██████${w}▐▌${s}██████▄  ${b}is starting ..." "" "" > /dev/console

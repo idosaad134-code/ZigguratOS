@@ -1,0 +1,5 @@
+#!/bin/sh
+# play song.mp3   plays music in the terminal; videos open in a window. Q stops, Space pauses, 9 and 0 change the volume.
+[ $# = 0 ] && { echo "usage: play <file or folder>"; exit 1; }
+exec mpv --no-config --audio-display=no --force-window=no --hwdec=auto-safe --msg-level=all=no,statusline=status,cplayer=error \
+  --term-osd-bar --term-osd-bar-chars='[██░]' --term-status-msg='♪ ${media-title}  ${time-pos}/${duration}' "$@"

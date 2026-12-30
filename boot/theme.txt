@@ -1,0 +1,32 @@
+desktop-image: "back.png"
+desktop-image-scale-method: "crop"
+desktop-color: "#0000AA"
+terminal-font: "GNU Unifont Regular 16"
+title-text: ""
+
++ boot_menu {
+  left = 50%-330
+  top = 32%
+  width = 660
+  height = 246
+  item_font = "GNU Unifont Regular 16"
+  selected_item_font = "GNU Unifont Regular 16"
+  item_color = "#0000AA"
+  selected_item_color = "#AA0000"
+  item_height = 30
+  item_padding = 12
+  item_spacing = 4
+  menu_pixmap_style = "box_*.png"
+  selected_item_pixmap_style = "sel_*.png"
+  scrollbar = false
+}
++ label {
+  id = "__timeout__"
+  left = 50%-330
+  top = 32%-30
+  width = 660
+  align = "center"
+  font = "GNU Unifont Regular 16"
+  color = "#FFFFFF"
+  text = "Starts by itself in %d seconds. Up and Down: choose. Enter: start."
+}

@@ -1,0 +1,3 @@
+#!/bin/sh
+# A terminal window in the system font. Takes the same options as xterm.
+exec xterm "$@"

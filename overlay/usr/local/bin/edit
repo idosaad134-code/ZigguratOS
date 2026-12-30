@@ -1,0 +1,4 @@
+#!/bin/sh
+# edit [file]    Ctrl+S saves, Ctrl+Q leaves
+[ -t 0 ] && [ -z "$ZIG_WINDOW" ] && exec micro "$@"
+exec zterm -T "Text editor" -geometry 92x32 -xrm 'XTerm*iconHint: /usr/local/share/ziggurat/icons/editor.xpm' -e micro "$@"

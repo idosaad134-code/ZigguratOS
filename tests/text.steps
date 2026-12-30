@@ -1,0 +1,5 @@
+sleep 0.5; shot t0-start; go files; sleep 1.6; shot t1-files; key F10; sleep 0.4
+as_user bash -c 'printf "#include <stdio.h>\n\n/* A tiny test. */\nint main(void) {\n    int n = 42;\n    printf(\"Hello, temple %%d\\\\n\", n);\n    return 0;\n}\n" > ~/Documents/hello.c'
+go edit /home/user/Documents/hello.c; sleep 1.6; shot t2-edit; key ctrl+q; sleep 0.3
+go edit /home/user/Notes.txt; sleep 1.2; type_ "Hi! "; key ctrl+s; sleep 0.4; shot t3-notes; key ctrl+q; head -1 /tmp/stage/root/home/user/Notes.txt
+xdotool keydown alt; sleep 0.1; xdotool key Tab; sleep 0.6; shot t4-alttab; xdotool keyup alt

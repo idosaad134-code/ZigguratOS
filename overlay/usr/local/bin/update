@@ -1,0 +1,3 @@
+#!/bin/sh
+# Gets the newest programs. The kernel and graphics driver stay as they are, because they belong together.
+sudo apt-get update && sudo apt-get upgrade

@@ -1,0 +1,6 @@
+*.iso
+/shots/
+/ui/font.h
+/ui/icons.h
+/build/settings.local.sh
+__pycache__/

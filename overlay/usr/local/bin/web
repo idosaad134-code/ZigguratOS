@@ -1,0 +1,4 @@
+#!/bin/sh
+# web                opens Firefox
+# web youtube.com    opens that site
+exec firefox "$@" >/dev/null 2>&1

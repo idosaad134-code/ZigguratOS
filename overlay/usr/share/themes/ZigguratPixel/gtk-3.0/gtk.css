@@ -1,0 +1,7 @@
+@import url("../../Ziggurat/gtk-3.0/gtk.css");
+* { font-family: "Px IBM CGA"; font-size: 16px; }
+#xfwm4-tabwin { background: #ffffff; border: 4px solid #0000aa; padding: 12px; -XfwmTabwinWidget-icon-size: 32; -XfwmTabwinWidget-listview-icon-size: 32; }
+#xfwm4-tabwin label { color: #0000aa; }
+#xfwm4-tabwin button { border: 0; padding: 8px 12px; background: #ffffff; }
+#xfwm4-tabwin button:active, #xfwm4-tabwin button:checked, #xfwm4-tabwin button:selected, #xfwm4-tabwin button:focus { background: #ffff55; }
+#xfwm4-tabwin button:active label, #xfwm4-tabwin button:selected label, #xfwm4-tabwin button:focus label { color: #aa0000; }

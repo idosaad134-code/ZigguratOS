@@ -1,0 +1,6 @@
+Welcome to ZigguratOS!
+
+This is your own file. Change it, save it with Ctrl+S,
+and leave the editor with Ctrl+Q.
+
+What you save here stays on the USB stick.

@@ -1,0 +1,4 @@
+#!/bin/sh
+# files [folder]
+[ -t 0 ] && [ -z "$ZIG_WINDOW" ] && exec mc "$@"
+exec zterm -T Files -geometry 100x40 -xrm 'XTerm*scaleHeight: 1.0' -xrm 'XTerm*iconHint: /usr/local/share/ziggurat/icons/files.xpm' -e mc "${1:-$HOME}" "${2:-$HOME}"

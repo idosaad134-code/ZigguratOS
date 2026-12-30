@@ -1,0 +1,18 @@
+[Default Applications]
+text/html=firefox.desktop
+x-scheme-handler/http=firefox.desktop
+x-scheme-handler/https=firefox.desktop
+application/pdf=firefox.desktop
+text/plain=ziggurat-open.desktop
+inode/directory=ziggurat-open.desktop
+image/png=ziggurat-open.desktop
+image/jpeg=ziggurat-open.desktop
+image/gif=ziggurat-open.desktop
+image/webp=ziggurat-open.desktop
+video/mp4=ziggurat-open.desktop
+video/webm=ziggurat-open.desktop
+video/x-matroska=ziggurat-open.desktop
+audio/mpeg=ziggurat-open.desktop
+audio/ogg=ziggurat-open.desktop
+audio/flac=ziggurat-open.desktop
+audio/x-wav=ziggurat-open.desktop

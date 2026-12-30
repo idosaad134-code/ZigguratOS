@@ -1,0 +1,9 @@
+[Unit]
+Description=Make sure the network really works after starting
+After=NetworkManager.service
+
+[Service]
+ExecStart=/usr/local/lib/ziggurat/net-check
+
+[Install]
+WantedBy=multi-user.target

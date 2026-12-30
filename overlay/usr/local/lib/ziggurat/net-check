@@ -1,0 +1,24 @@
+#!/bin/bash
+# Some networks (VirtualBox's, for one) can lose the very first request for an address. The connection then
+# looks fine but nothing works. For the first minutes after starting: notice that, and connect again.
+declare -A miss
+tries=0
+for ((i = 0; i < 60 && tries < 4; i++)); do
+    sleep 2
+    while IFS=: read -r dev type state; do
+        case $type:$state in
+            ethernet:connected|wifi:connected) limit=3 ;;       # connected, so the address should be there by now
+            ethernet:connecting*) limit=7 ;;                    # still asking: be patient, routers can be slow
+            *) miss[$dev]=0; continue ;;
+        esac
+        if ip -4 -o addr show dev "$dev" scope global | grep -q inet; then miss[$dev]=0; continue; fi
+        miss[$dev]=$((${miss[$dev]:-0} + 1))
+        [ "${miss[$dev]}" -lt $limit ] && continue
+        echo "$dev has no address after $((${miss[$dev]} * 2)) s, connecting again"
+        nmcli -w 10 dev disconnect "$dev" </dev/null
+        nmcli -w 20 dev connect "$dev" </dev/null
+        miss[$dev]=0
+        tries=$((tries + 1))
+    done < <(nmcli -t -f DEVICE,TYPE,STATE dev)
+done
+exit 0

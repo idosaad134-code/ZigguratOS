@@ -23,6 +23,8 @@ jobs:
         run: for f in overlay/usr/local/share/ziggurat/zs/examples/*.zs market/src/*/files/*.zs; do echo "$f"; /tmp/zigui zs --check "$f" || exit 1; done
       - name: Examples and links in the documentation
         run: python3 tests/docs.py /tmp/zigui
+      - name: Hebrew runs from right to left
+        run: gcc -Wall -Wextra -Werror -o /tmp/bidi tests/bidi.c && /tmp/bidi tests/bidi.txt
       - name: Calculator
         run: ZIGUI=/tmp/zigui bash tests/calc.sh
       - name: The demo game can be finished

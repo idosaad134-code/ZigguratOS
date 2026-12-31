@@ -167,21 +167,20 @@ int field_key(Field *f, Ev *e) {
 }
 
 void field_draw(Field *f, int x, int y, int w, int focus, int secret) {
-    int cols = (w - 12) / 8, before = 0, from = 0, k = 0;
-    char show[1300] = "";
+    int cols = (w - 12) / 8, before = 0, from = 0, n = 0, k = 0;
+    unsigned c[256];
+    short at[256];
+    uint8_t lev[256];
     for (const char *p = f->s; *p; k++) { if (p - f->s < f->cur) before = k + 1; utf8_next(&p); }
     if (before > cols - 1) from = before - cols + 1;
     const char *p = f->s;
-    for (k = 0; *p; k++) {
-        const char *q = p;
-        utf8_next(&p);
-        if (k >= from && k < from + cols) { if (secret) strcat(show, "•"); else strncat(show, q, p - q); }
-    }
+    for (k = 0; *p && n < cols && n < 256; k++) { unsigned u = utf8_next(&p); if (k >= from) c[n++] = secret ? 0x2022 : u; }
+    bidi(c, n, 0, at, lev);
     rect(x, y, w, 14, WHITE);
     frame(x, y, w, 14, focus ? RED : BLUE);
-    if (f->all) rect(x + 5, y + 2, ulen(show) * 8, 10, HBG);
-    text(x + 5, y + 3, show, f->all ? HFG : BLACK, CLEAR);
-    if (focus && !f->all) rect(x + 5 + (before - from) * 8, y + 2, 2, 10, RED);
+    if (f->all) rect(x + 5, y + 2, n * 8, 10, HBG);
+    for (k = 0; k < n; k++) letter(x + 5 + at[k] * 8, y + 3, lev[k] & 1 ? mirror(c[k]) : c[k], f->all ? HFG : BLACK);
+    if (focus && !f->all) rect(x + 5 + bidi_edge(at, lev, n, before - from) * 8, y + 2, 2, 10, RED);
 }
 
 /* ------------------------------------------------------------- clipboard */

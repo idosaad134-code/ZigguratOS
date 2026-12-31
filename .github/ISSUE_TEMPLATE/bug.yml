@@ -14,4 +14,4 @@ body:
     attributes: { label: Real PC or virtual?, placeholder: "ThinkPad T480 / VirtualBox 7" }
   - type: textarea
     id: report
-    attributes: { label: Report.txt, description: "Type `report` in Ziggurat Shell and drag the file from your Home folder in here." }
+    attributes: { label: Report.txt, description: "Type `report` in Ziggurat Shell and drag the file from your Home folder in here. Have a look first, because everybody can read it." }

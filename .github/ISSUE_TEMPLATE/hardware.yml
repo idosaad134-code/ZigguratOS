@@ -37,4 +37,4 @@ body:
     id: report
     attributes:
       label: Hardware.txt or Report.txt
-      description: Choose "Test this PC" in the first menu, or type `report` in Ziggurat Shell. The file is in your Home folder. It has no names, WiFi names or addresses in it. Drag it in here.
+      description: Choose "Test this PC" in the first menu, or type `report` in Ziggurat Shell. The file is in your Home folder, drag it in here. WiFi names and hardware addresses are left out, but have a look yourself first, because everybody can read it here.

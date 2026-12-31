@@ -3,7 +3,10 @@ want() { grep "^$1 " $R/usr/local/share/ziggurat/themes | cut -d' ' -f17; }     
 for i in 1 2 3 4; do for t in babylon temple clay night amber phosphor; do
     go zigui calc; go zigui utu; go zigui snake; sleep 0.45
     (pkill -f '^zigui calc'; sleep 0.0$((RANDOM % 9)); pkill -f '^zigui utu'; sleep 0.$((RANDOM % 3))$((RANDOM % 9)); pkill -f '^zigui snake') &
-    (sleep 0.$((RANDOM % 2))$((RANDOM % 9)); go zigui conf set theme $t); sleep 1.3
-    is=$(import -window root -crop 1x1+1000+1 -depth 8 txt:- | grep -oE '#[0-9A-F]{6}' | head -1)
-    if [ "${is#\#}" = "$(want $t)" ]; then echo "$t: right"; else echo "ERROR: the bar is $is instead of #$(want $t) in $t"; import -window root $SHOTS/theme-wrong.png; fi
+    (sleep 0.$((RANDOM % 2))$((RANDOM % 9)); go zigui conf set theme $t); ok=
+    for k in $(seq 20); do                          # a busy PC may be a bit late, but the change must not get lost
+        is=$(import -window root -crop 1x1+1000+1 -depth 8 txt:- | grep -oE '#[0-9A-F]{6}' | head -1)
+        [ "${is#\#}" = "$(want $t)" ] && { ok=1; break; }; sleep 0.2
+    done
+    if [ "$ok" ]; then echo "$t: right"; else echo "ERROR: the bar is $is instead of #$(want $t) in $t"; import -window root $SHOTS/theme-wrong.png; fi; sleep 0.5
 done; done

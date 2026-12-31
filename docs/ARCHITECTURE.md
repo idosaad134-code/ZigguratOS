@@ -89,6 +89,7 @@ flowchart LR
 | `z16.c` | The toolkit: windows, 16 colours, letters, icons, themes, running programs |
 | `kit.c` | Buttons, sliders, text fields, menus, questions, the file window |
 | `doc.c` | The text editor inside Nisaba and Studio |
+| `bidi.c` | Where letters stand in Hebrew, which runs from right to left |
 | `pic.c` | Loading pictures, dithering to 16 colours, the painted backgrounds |
 | `wm.c` | Talking to other windows, files, the trash |
 | `desk.c` `bar.c` `menu.c` `notes.c` `still.c` | The desktop, the bars, the menu, messages, full-screen parts |

@@ -1,0 +1,19 @@
+# Writing from right to left in Nisaba, the way people do it: typing, arrow keys, clicking, selecting. The file must be right too.
+f=/home/user/heb.txt; T="Nisaba  heb.txt"
+printf 'שלום עולם\nThis is English.\nיש לי 25 ספרים (ועוד 3.5 תפוחים).\nהמחשב שלי מריץ ZigguratOS 2.0 מצוין!\nmy cat is called מיצי, 7 years\n\nשורה ארוכה מאוד שנמשכת ונמשכת עד שהיא כבר לא נכנסת בחלון אחד ולכן היא ממשיכה בשורה הבאה, גם עם English words באמצע.\n' > $R$f; chown 1000:1000 $R$f
+go zigui nisaba $f; sleep 1.2; wshot he1 "$T"
+# line 1: Home, two letters forward (to the left), then a star
+key ctrl+Home; key Left Left; type_ '*'; key Down; key Home; key Right Right; type_ '*'
+# line 4: End, one letter back (to the right), then a star
+key Down Down; key End; key Right; type_ '*'
+# a click on the right edge of line 3 goes to its start, one on the left edge to its end
+where "$T"; click $((X+WIDTH-26)) $((Y+14*2+2*20+20)); type_ '1'; where "$T"; click $((X+30)) $((Y+14*2+2*20+20)); type_ '2'
+# select the first word of line 5 with the keyboard
+key Down Down; key ctrl+Home; key shift+ctrl+Left; sleep 0.3; wshot he2 "$T"; key ctrl+s; sleep 0.8; cat $R$f | sed 's/^/HEB /'
+# a Hebrew name in an input field: the cursor stands on the left of the last letter; then the new folder shows it too
+key ctrl+q; go zigui scribe; sleep 1.2; where "Scribe  Home"; click $((X+200)) $((Y+18)); sleep 0.5; as_user env DISPLAY=:$N setxkbmap il; sleep 0.3
+xdotool key ctrl+a; xdotool type --delay 40 'תיקייה (25) חדשה'; sleep 0.4; import -window root $SHOTS/he3.png; key Return; sleep 0.8; ls $R/home/user | grep -v "^[A-Z]" | sed 's/^/HEB /'
+as_user env DISPLAY=:$N setxkbmap us; key ctrl+q; sleep 0.3
+# in a program every line starts on the left, only the Hebrew words inside run the other way
+printf 'STR name = "מיצי";\nPRINT "שלום " + name + "!";        // הערה בעברית (קצרה)\nTEXT(4, 4, "ניקוד: 120", WHITE);\n' > $R/home/user/heb.zs; chown 1000:1000 $R/home/user/heb.zs
+go zigui studio /home/user/heb.zs; sleep 1.2; key F5; sleep 1; wshot he4 "Ziggurat Studio  heb.zs"

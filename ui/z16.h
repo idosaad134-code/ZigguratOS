@@ -92,7 +92,8 @@ int text_right(int right, int y, const char *s, int fg);
 void bigtext(int x, int y, const char *s, int fg, int scale);
 int ulen(const char *s);
 unsigned utf8_next(const char **p);
-int rtl(unsigned c);
+void letter(int x, int y, unsigned c, int fg);
+#include "bidi.h"
 void icon(int x, int y, const char *name);
 void icon_big(int x, int y, const char *name, int k);
 const char *const *icon_rows(const char *name);

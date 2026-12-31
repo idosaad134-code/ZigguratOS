@@ -205,8 +205,11 @@ class VM:
                         self._read()
                 self.say('system is up')
                 return True
-        self.say('NO SHELL after %ds' % timeout)
+        self.say('NO SHELL after %ds' % timeout, '| last output:', repr(self.buf[-200:]))
         self.shot(self.name + '-stuck')
+        self.type('systemctl --no-pager list-jobs; systemctl --no-pager status zigtest | head -9; sudo ls /run/credentials/@system\n')   # if there is a desktop, its terminal can tell more
+        time.sleep(1.5)
+        self.shot(self.name + '-stuck2')
         return False
 
     def again(self, timeout=45, keys=()):

@@ -40,7 +40,7 @@ Your computer isn't changed: ZigguratOS starts from the stick, keeps your files 
 | App | What it does |
 |---|---|
 | **Scribe** | Files and folders, with a trash |
-| **Nisaba** | Write and edit text |
+| **Nisaba** | Write and edit text, also Hebrew from right to left |
 | **Ziggurat Shell** | The terminal, with a `C:/Home>` prompt |
 | **Pigment** | Paint. Opens any photo and turns it into 16 colours |
 | **Seer** | Look at pictures, in full colour or in 16 |

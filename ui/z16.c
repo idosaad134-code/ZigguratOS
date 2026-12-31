@@ -6,6 +6,7 @@
 #include <poll.h>
 #include <pthread.h>
 #include <signal.h>
+#include <sys/file.h>
 #include <sys/ipc.h>
 #include <sys/shm.h>
 #include <sys/stat.h>
@@ -80,15 +81,18 @@ void conf_set(const char *key, const char *value) {
     mkdir(p, 0755);
     snprintf(p, sizeof p, "%s/.config/ziggurat", home_dir());
     mkdir(p, 0755);
+    int turn = open(p, O_RDONLY | O_DIRECTORY | O_CLOEXEC);     /* one after the other, or a change could get lost */
+    if (turn >= 0) flock(turn, LOCK_EX);
     settings_path(p, sizeof p);
     snprintf(t, sizeof t, "%s.new", p);
     FILE *in = fopen(p, "r"), *out = fopen(t, "w");
     size_t k = strlen(key);
-    if (!out) { if (in) fclose(in); return; }
+    if (!out) { if (in) fclose(in); if (turn >= 0) close(turn); return; }
     while (in && fgets(l, sizeof l, in)) if (strncmp(l, key, k) || l[k] != '=') fputs(l, out);
     fprintf(out, "%s=%s\n", key, value);
     if (in) fclose(in);
     if (fclose(out) == 0) rename(t, p);
+    if (turn >= 0) close(turn);
 }
 
 int theme_count(void) { return ZTHEMES; }
@@ -130,7 +134,7 @@ uint32_t colour_rgb(int c) { return pal[c & 63]; }
 void settings_changed(void) {
     long v = z_ms();
     XChangeProperty(zd, zroot, a_settings, XA_CARDINAL, 32, PropModeReplace, (unsigned char *)&v, 1);
-    XFlush(zd);
+    XSync(zd, False);           /* wait until it has arrived: if this program ends now, the notice would be thrown away */
 }
 
 void theme_set(const char *name) {
@@ -567,27 +571,27 @@ int ulen(const char *s) {
     return n;
 }
 
-int rtl(unsigned c) { return c >= 0x590 && c < 0x700; }
+void letter(int x, int y, unsigned c, int fg) {
+    const uint8_t *g = glyph(c);
+    for (int r = 0; r < 8; r++)
+        for (int b = 0; b < 8; b++) if (g[r] & (0x80 >> b)) pset(x + b, y + r, fg);
+}
 
 int textn(int x, int y, const char *s, int max, int fg, int bg) {
-    unsigned cp[256];
+    unsigned c[256];
+    short at[256];
+    uint8_t lev[256];
     int n = 0;
-    while (*s && n < 256) cp[n++] = utf8_next(&s);
-    if (n > max) { n = max; if (max > 2) cp[n - 1] = cp[n - 2] = '.'; }
-    for (int i = 0; i < n; i++)             /* flip runs of Hebrew so they read right to left */
-        if (rtl(cp[i])) {
-            int j = i;
-            while (j + 1 < n && (rtl(cp[j + 1]) || (cp[j + 1] == ' ' && j + 2 < n && rtl(cp[j + 2])))) j++;
-            for (int a = i, b = j; a < b; a++, b--) { unsigned t = cp[a]; cp[a] = cp[b]; cp[b] = t; }
-            i = j;
-        }
-    for (int i = 0; i < n; i++, x += 8) {
-        if (bg != CLEAR) rect(x, y, 8, 8, bg);
-        const uint8_t *g = glyph(cp[i]);
-        for (int r = 0; r < 8; r++)
-            for (int b = 0; b < 8; b++) if (g[r] & (0x80 >> b)) pset(x + b, y + r, fg);
+    while (*s && n < 256) c[n++] = utf8_next(&s);
+    if (max < 0) max = 0;
+    if (n > max) { n = max; if (max > 2) c[n - 1] = c[n - 2] = '.'; }
+    if (!n) return x;
+    bidi(c, n, 0, at, lev);                 /* Hebrew runs from right to left */
+    for (int i = 0; i < n; i++) {
+        if (bg != CLEAR) rect(x + at[i] * 8, y, 8, 8, bg);
+        letter(x + at[i] * 8, y, lev[i] & 1 ? mirror(c[i]) : c[i], fg);
     }
-    return x;
+    return x + n * 8;
 }
 
 int text(int x, int y, const char *s, int fg, int bg) { return textn(x, y, s, 256, fg, bg); }

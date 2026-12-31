@@ -219,9 +219,65 @@ static int cursor_piece(const Doc *d, int *start) {
     }
 }
 
+/* ------------------------------------------------------------- where letters stand
+ * A line is kept in the order of typing. On the screen Hebrew runs the other way, so each piece of a line is laid out first. */
+static struct { int n, dir, shift, plain, from[BIDI_MAX + 1]; short at[BIDI_MAX]; uint8_t lev[BIDI_MAX]; } lay;
+
+/* 1 if a line starts on the right. A line without letters follows the one above it. Programs always start on the left. */
+static int line_dir(const Doc *d, int y) {
+    if (d->paint || !d->wrap) return 0;
+    for (int i = y; i >= 0 && i > y - 30; i--) {
+        unsigned c[120];
+        int n = 0;
+        for (const char *p = d->ln[i]; *p && n < 120; ) c[n++] = utf8_next(&p);
+        int k = bidi_dir(c, n);
+        if (k >= 0) return k;
+    }
+    return 0;
+}
+
+static void lay_out(const Doc *d, int y, int a, int e) {
+    static unsigned c[BIDI_MAX];
+    const char *s = d->ln[y];
+    int n = 0, i = a;
+    for (; i < e && s[i] && n < BIDI_MAX; i = fwd1(s, i)) { const char *p = s + i; lay.from[n] = i; c[n++] = utf8_next(&p); }
+    lay.from[n] = i;
+    lay.n = n;
+    lay.plain = i < e && s[i];                          /* far too long for this, so it stays as it is */
+    lay.dir = line_dir(d, y);
+    lay.shift = lay.dir && n < d->cols ? d->cols - n : 0;
+    if (!lay.plain) bidi(c, n, lay.dir, lay.at, lay.lev);
+}
+
+/* the column of the cursor when it stands at byte cx of this piece */
+static int caret(const Doc *d, int y, int a, int e, int cx) {
+    int j = 0;
+    lay_out(d, y, a, e);
+    if (lay.plain) return columns(d->ln[y], a, cx);
+    if (!lay.n) return lay.dir ? d->cols : 0;
+    while (j < lay.n && lay.from[j] < cx) j++;
+    return lay.shift + bidi_edge(lay.at, lay.lev, lay.n, j);
+}
+
+/* the byte of this piece that is nearest to a spot, px dots from the left */
+static int nearest(const Doc *d, int y, int a, int e, int px) {
+    const char *s = d->ln[y];
+    int last = s[e] ? back1(s, e) : e, k = 0;
+    lay_out(d, y, a, e);
+    if (px < 0) px = 0;
+    if (lay.plain) return at_column(s, a, last, (px + 3) / 8);
+    if (!lay.n) return a;
+    int c = px / 8 - lay.shift, right = px % 8 > 4;
+    if (c < 0) { c = 0; right = 0; }
+    if (c >= lay.n) { c = lay.n - 1; right = 1; }
+    while (lay.at[k] != c) k++;
+    k = lay.from[k + (right != (lay.lev[k] & 1))];
+    return k > last ? last : k;
+}
+
 static int side_scroll(const Doc *d) {
     if (d->wrap) return 0;
-    int c = columns(d->ln[d->cy], 0, d->cx);
+    int c = caret(d, d->cy, 0, strlen(d->ln[d->cy]), d->cx);
     return c >= d->cols - 1 ? c - d->cols + 2 : 0;
 }
 
@@ -248,7 +304,7 @@ static void scroll(Doc *d, int by) {
 
 static void up_down(Doc *d, int dir) {
     int st, p = cursor_piece(d, &st), y = d->cy;
-    if (d->wantx < 0) d->wantx = columns(d->ln[y], st, d->cx);
+    if (d->wantx < 0) d->wantx = caret(d, y, st, piece(d, d->ln[y], st), d->cx);
     p += dir;
     if (p < 0) { if (y == 0) { d->cx = 0; return; } y--; p = pieces(d, d->ln[y]) - 1; }
     else if (p >= pieces(d, d->ln[y])) { if (y == d->n - 1) { d->cx = strlen(d->ln[y]); return; } y++; p = 0; }
@@ -256,7 +312,7 @@ static void up_down(Doc *d, int dir) {
     while (p--) i = piece(d, d->ln[y], i);
     int e = piece(d, d->ln[y], i);
     d->cy = y;
-    d->cx = at_column(d->ln[y], i, d->ln[y][e] ? back1(d->ln[y], e) : e, d->wantx);
+    d->cx = nearest(d, y, i, e, d->wantx * 8);
 }
 
 static int word_left(const char *s, int i) {
@@ -294,9 +350,9 @@ static void spot(Doc *d, int mx, int my, int *oy, int *ox) {
     const char *s = d->ln[y];
     int i = 0;
     while (p--) i = piece(d, s, i);
-    int e = piece(d, s, i), col = mx < d->bx ? 0 : (mx - d->bx + 3) / 8;
+    int side = side_scroll(d) * 8;
     *oy = y;
-    *ox = at_column(s, i, s[e] ? back1(s, e) : e, col + (d->wrap ? 0 : side_scroll(d)));
+    *ox = nearest(d, y, i, piece(d, s, i), mx < d->bx ? side : mx - d->bx + side);
 }
 
 int doc_event(Doc *d, Ev *e, int x, int y, int w, int h) {
@@ -326,6 +382,7 @@ int doc_event(Doc *d, Ev *e, int x, int y, int w, int h) {
     char *s = d->ln[d->cy];
     KeySym k = e->key;
     int c = CTRL(e), sh = SHIFT(e), want = -1;
+    if ((k == XK_Left || k == XK_Right) && line_dir(d, d->cy)) k = k == XK_Left ? XK_Right : XK_Left;      /* forward is on the left there */
     if (c && (k == XK_c || k == XK_x || k == XK_Insert)) {
         if (has_sel(d)) { char *t = doc_selection(d); clip_set(t); free(t); if (k == XK_x && !d->readonly) { remember(d, 0); cut_sel(d); d->dirty = 1; } }
     } else if (c && k == XK_a) { d->ax = d->ay = 0; d->cy = d->n - 1; d->cx = strlen(d->ln[d->cy]); return 1; }
@@ -437,17 +494,19 @@ void doc_draw(Doc *d, int x, int y, int w, int h, int focus) {
             int py = y + row * 10;
             if (i == d->mark) rect(x + nw, py, w - nw - 10, 10, LCYAN);
             if (d->numbers && !p) { char b[12]; snprintf(b, sizeof b, "%d", i + 1); text(x + nw - 8 - strlen(b) * 8, py + 1, b, i == d->cy ? RED : LGRAY, CLEAR); }
-            int k = 0;
-            for (int j = a; j <= e; k++) {
-                int px = d->bx + (k - off) * 8, in = (i > y0 || (i == y0 && j >= x0)) && (i < y1 || (i == y1 && j < x1));
-                int seen = k >= off && k - off < cols + 1;
-                if (in && seen && (j < e || (!s[j] && i < y1))) rect(px, py, 8, 10, HBG);
-                if (i == d->cy && j == d->cx && focus && (j < e || !s[e])) rect(px - 1, py, 2, 10, RED);
-                if (j >= e) break;
-                int q = fwd1(s, j);
-                if (seen) { char g[8] = ""; memcpy(g, s + j, q - j < 7 ? q - j : 7); text(px, py + 1, g, in ? HFG : col[j < 8191 ? j : 8191], CLEAR); if (i == d->cy && j == d->cx && focus) rect(px - 1, py, 2, 10, RED); }
-                j = q;
+            lay_out(d, i, a, e);
+            int n = lay.plain ? columns(s, a, e) : lay.n;
+            for (int k = 0, j = a; k < n; k++, j = fwd1(s, j)) {
+                int c = (lay.plain ? k : lay.at[k] + lay.shift) - off, px = d->bx + c * 8, in = (i > y0 || (i == y0 && j >= x0)) && (i < y1 || (i == y1 && j < x1));
+                if (c < 0 || c > cols) continue;
+                const char *q = s + j;
+                unsigned u = utf8_next(&q);
+                if (in) rect(px, py, 8, 10, HBG);
+                letter(px, py + 1, !lay.plain && lay.lev[k] & 1 ? mirror(u) : u, in ? HFG : col[j < 8191 ? j : 8191]);
             }
+            int tail = lay.dir ? lay.shift - 1 : n - off;           /* the end of a line is a part of the selection too */
+            if (!s[e] && i < y1 && (i > y0 || (i == y0 && len >= x0)) && tail >= 0 && tail <= cols) rect(d->bx + tail * 8, py, 8, 10, HBG);
+            if (focus && i == d->cy && d->cx >= a && (d->cx < e || (d->cx == e && !s[e]))) rect(d->bx + (caret(d, i, a, e, d->cx) - off) * 8 - 1, py, 2, 10, RED);
             a = e;
             p++;
             row++;

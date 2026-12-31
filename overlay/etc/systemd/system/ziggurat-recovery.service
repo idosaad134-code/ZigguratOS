@@ -1,0 +1,20 @@
+[Unit]
+Description=ZigguratOS recovery menu
+ConditionKernelCommandLine=ziggurat.recovery
+# Waits for as little as possible: whatever is broken, this menu has to appear.
+After=systemd-udev-settle.service
+Conflicts=getty@tty1.service
+
+[Service]
+Type=simple
+ExecStart=/usr/local/lib/ziggurat/recovery-menu
+StandardInput=tty-force
+StandardOutput=tty
+StandardError=journal
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+Environment=TERM=linux LANG=C.UTF-8 HOME=/root
+
+[Install]
+WantedBy=multi-user.target graphical.target

@@ -1,9 +1,13 @@
 #include "z16.h"
 #include <errno.h>
+#include <stdarg.h>
 #include <fcntl.h>
+#include <limits.h>
 #include <poll.h>
 #include <pthread.h>
 #include <signal.h>
+#include <sys/ipc.h>
+#include <sys/shm.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <time.h>
@@ -11,14 +15,16 @@
 #include <X11/Xatom.h>
 #include <X11/XKBlib.h>
 #include <X11/Xutil.h>
+#include <X11/extensions/XShm.h>
 #include <X11/extensions/Xrandr.h>
 #include <X11/extensions/shape.h>
+#include <xkbcommon/xkbcommon.h>
 #include "font.h"
 #include "icons.h"
+#include "themes.h"
 
-static const uint32_t pal[16] = {
-    0x000000, 0x0000AA, 0x00AA00, 0x00AAAA, 0xAA0000, 0xAA00AA, 0xAA5500, 0xAAAAAA,
-    0x555555, 0x5555FF, 0x55FF55, 0x55FFFF, 0xFF5555, 0xFF55FF, 0xFFFF55, 0xFFFFFF };
+static uint32_t pal[64];
+static int own_font;                            /* letters from our own font, Uruk */
 
 Display *zd;
 Window zroot;
@@ -27,10 +33,12 @@ Win *zg;
 Ev *ui;
 int ui_mx = -1, ui_my = -1;
 
-static Win *wins[8];
+static Win *wins[24];
 static int nwins;
 static GC gc;
-static Atom a_proto, a_delete, a_name, a_utf8;
+static Atom a_proto, a_delete, a_name, a_utf8, a_settings;
+static long click_t;
+static int click_x, click_y, click_two;
 
 static int quiet_errors(Display *d, XErrorEvent *e) { (void)d; (void)e; return 0; }
 
@@ -40,10 +48,102 @@ long z_ms(void) {
     return t.tv_sec * 1000L + t.tv_nsec / 1000000;
 }
 
+/* ------------------------------------------------------------- themes and settings */
+
+const char *home_dir(void) { const char *h = getenv("HOME"); return h && *h ? h : "/tmp"; }
+
+static void settings_path(char *p, int cap) { snprintf(p, cap, "%s/.config/ziggurat/settings", home_dir()); }
+
+char *conf_get(const char *key, const char *def) {
+    char p[512], l[1024], *found = NULL;
+    size_t k = strlen(key);
+    settings_path(p, sizeof p);
+    FILE *f = fopen(p, "r");
+    while (f && fgets(l, sizeof l, f))
+        if (!strncmp(l, key, k) && l[k] == '=') { l[strcspn(l, "\n")] = 0; free(found); found = strdup(l + k + 1); }
+    if (f) fclose(f);
+    return found ? found : strdup(def ? def : "");
+}
+
+int conf_int(const char *key, int def) {
+    char d[24], *v;
+    snprintf(d, sizeof d, "%d", def);
+    v = conf_get(key, d);
+    int n = atoi(v);
+    free(v);
+    return n;
+}
+
+void conf_set(const char *key, const char *value) {
+    char p[512], t[540], l[1024];
+    snprintf(p, sizeof p, "%s/.config", home_dir());
+    mkdir(p, 0755);
+    snprintf(p, sizeof p, "%s/.config/ziggurat", home_dir());
+    mkdir(p, 0755);
+    settings_path(p, sizeof p);
+    snprintf(t, sizeof t, "%s.new", p);
+    FILE *in = fopen(p, "r"), *out = fopen(t, "w");
+    size_t k = strlen(key);
+    if (!out) { if (in) fclose(in); return; }
+    while (in && fgets(l, sizeof l, in)) if (strncmp(l, key, k) || l[k] != '=') fputs(l, out);
+    fprintf(out, "%s=%s\n", key, value);
+    if (in) fclose(in);
+    if (fclose(out) == 0) rename(t, p);
+}
+
+int theme_count(void) { return ZTHEMES; }
+const char *theme_name(int i) { return zthemes[i].name; }
+const char *theme_title(int i) { return zthemes[i].title; }
+const char *theme_about(int i) { return zthemes[i].about; }
+
+int theme_now(void) {
+    char *n = conf_get("theme", "temple");
+    int t = 0;
+    for (int i = 0; i < ZTHEMES; i++) if (!strcmp(zthemes[i].name, n)) t = i;
+    free(n);
+    return t;
+}
+
+void theme_colours(int i, uint32_t u[16], uint32_t p[16]) {
+    memcpy(u, zthemes[i].ui, 64);
+    memcpy(p, zthemes[i].pic, 64);
+}
+
+static int load_theme(void) {
+    int t = theme_now();
+    uint32_t old[64];
+    memcpy(old, pal, sizeof old);
+    memcpy(pal, zthemes[t].ui, 64);
+    memcpy(pal + 16, zthemes[t].pic, 64);
+    memcpy(pal + 32, zthemes[0].pic, 64);
+    pal[HBG] = zthemes[t].hi[0];
+    pal[HFG] = zthemes[t].hi[1];
+    char *f = conf_get("font", "classic");
+    int was = own_font;
+    own_font = !strcmp(f, "uruk");
+    free(f);
+    return memcmp(old, pal, sizeof old) != 0 || was != own_font;
+}
+
+uint32_t colour_rgb(int c) { return pal[c & 63]; }
+
+void settings_changed(void) {
+    long v = z_ms();
+    XChangeProperty(zd, zroot, a_settings, XA_CARDINAL, 32, PropModeReplace, (unsigned char *)&v, 1);
+    XFlush(zd);
+}
+
+void theme_set(const char *name) {
+    conf_set("theme", name);
+    settings_changed();
+    launch("ziggurat-theme");               /* window borders, terminals, Firefox */
+}
+
 void z_init(void) {
     zd = XOpenDisplay(NULL);
     if (!zd) { fprintf(stderr, "no screen to draw on (is the desktop running?)\n"); exit(1); }
     fcntl(ConnectionNumber(zd), F_SETFD, FD_CLOEXEC);
+    load_theme();
     signal(SIGCHLD, SIG_DFL);
     XSetErrorHandler(quiet_errors);
     zroot = DefaultRootWindow(zd);
@@ -55,7 +155,7 @@ void z_init(void) {
         if (i == 0 || m[i].primary) { zmx = m[i].x; zmy = m[i].y; zmw = m[i].width; zmh = m[i].height; }
     if (m) XRRFreeMonitors(m);
     const char *s = getenv("ZIG_SCALE");
-    zscale = s ? atoi(s) : 0;
+    zscale = wm_number(zroot, "_ZIGGURAT_SCALE", s ? atoi(s) : 0);  /* set by the session, see ziggurat-screen */
     if (zscale < 1 || zscale > 8) {
         zscale = (zmh + 270) / 540;
         if (zscale < 2) zscale = 2;
@@ -67,17 +167,72 @@ void z_init(void) {
     a_delete = XInternAtom(zd, "WM_DELETE_WINDOW", False);
     a_name = XInternAtom(zd, "_NET_WM_NAME", False);
     a_utf8 = XInternAtom(zd, "UTF8_STRING", False);
+    a_settings = XInternAtom(zd, "_ZIGGURAT_SETTINGS", False);
+    XSelectInput(zd, zroot, PropertyChangeMask);
+}
+
+/* A window's picture is shared with the screen program, so that it can be shown in one go. Without that, Xlib sends it in
+ * pieces of 256 KB, and simple graphics drivers wait for the monitor after every piece: that made big windows very slow. */
+static int shm_bad;
+static int shm_error(Display *d, XErrorEvent *e) { (void)d; (void)e; shm_bad = 1; return 0; }
+
+static void free_image(Win *w) {
+    if (!w->img) return;
+    if (w->shm) {
+        XShmSegmentInfo *s = w->shm;
+        XShmDetach(zd, s);
+        XSync(zd, False);
+        w->img->data = NULL;
+        XDestroyImage(w->img);
+        shmdt(s->shmaddr);
+        free(s);
+        w->shm = NULL;
+    } else { free(w->img->data); w->img->data = NULL; XDestroyImage(w->img); }
+    w->img = NULL;
+    w->busy = 0;
+}
+
+static void new_image(Win *w, int rw, int rh) {
+    static int can = -1;
+    int scr = DefaultScreen(zd);
+    if (can < 0) can = XShmQueryExtension(zd);
+    if (can) {
+        XShmSegmentInfo *s = calloc(1, sizeof *s);
+        XImage *i = XShmCreateImage(zd, DefaultVisual(zd, scr), DefaultDepth(zd, scr), ZPixmap, NULL, s, rw, rh);
+        s->shmid = i ? shmget(IPC_PRIVATE, (size_t)i->bytes_per_line * rh, IPC_CREAT | 0600) : -1;
+        s->shmaddr = s->shmid >= 0 ? shmat(s->shmid, NULL, 0) : (char *)-1;
+        shm_bad = s->shmaddr == (char *)-1;
+        if (!shm_bad) {
+            i->data = s->shmaddr;
+            XSync(zd, False);
+            int (*was)(Display *, XErrorEvent *) = XSetErrorHandler(shm_error);
+            XShmAttach(zd, s);
+            XSync(zd, False);
+            XSetErrorHandler(was);
+        }
+        if (s->shmid >= 0) shmctl(s->shmid, IPC_RMID, NULL);    /* goes away by itself when nobody uses it any more */
+        if (!shm_bad) { w->img = i; w->shm = s; return; }
+        if (s->shmaddr != (char *)-1) shmdt(s->shmaddr);
+        if (i) { i->data = NULL; XDestroyImage(i); }
+        free(s);
+        can = 0;
+    }
+    w->img = XCreateImage(zd, DefaultVisual(zd, scr), DefaultDepth(zd, scr), ZPixmap, 0, calloc((size_t)rw * rh, 4), rw, rh, 32, rw * 4);
+}
+
+static void send_image(Win *w, int x, int y, int ww, int hh) {
+    if (w->shm) { XShmPutImage(zd, w->id, gc, w->img, x, y, x, y, ww, hh, False); w->busy = 1; }
+    else XPutImage(zd, w->id, gc, w->img, x, y, x, y, ww, hh);
 }
 
 static void alloc_surface(Win *w) {
-    if (w->img) { free(w->img->data); w->img->data = NULL; XDestroyImage(w->img); }
+    free_image(w);
     free(w->px);
     free(w->shown);
     w->px = calloc(w->w, w->h);
     w->shown = calloc(w->w, w->h);
     int rw = w->w * zscale, rh = w->h * zscale;
-    w->img = XCreateImage(zd, DefaultVisual(zd, DefaultScreen(zd)), DefaultDepth(zd, DefaultScreen(zd)),
-                          ZPixmap, 0, malloc((size_t)rw * rh * 4), rw, rh, 32, rw * 4);
+    new_image(w, rw, rh);
     w->full = 1;
 }
 
@@ -95,14 +250,15 @@ Win *z_open(const char *cls, const char *title, int x, int y, int w, int h, unsi
         .override_redirect = !!(fl & Z_POPUP),
         .event_mask = ExposureMask | KeyPressMask | KeyReleaseMask | ButtonPressMask | ButtonReleaseMask
                       | PointerMotionMask | LeaveWindowMask | StructureNotifyMask };
-    v->id = XCreateWindow(zd, zroot, placed ? zmx + x * s : zmx, placed ? zmy + y * s : zmy, w * s, h * s, 0,
+    if (fl & Z_SEE) placed = 2;             /* these get exact root positions */
+    v->id = XCreateWindow(zd, zroot, placed == 2 ? x * s : placed ? zmx + x * s : zmx, placed == 2 ? y * s : placed ? zmy + y * s : zmy, w * s, h * s, 0,
                           CopyFromParent, InputOutput, CopyFromParent,
                           CWBackPixmap | CWBitGravity | CWOverrideRedirect | CWEventMask, &at);
     XClassHint ch = { (char *)cls, "Ziggurat" };
     XSetClassHint(zd, v->id, &ch);
     z_title(v, title);
     XSetWMProtocols(zd, v->id, &a_delete, 1);
-    XSizeHints sh = { .flags = PMinSize | PResizeInc | PBaseSize, .min_width = 120 * s, .min_height = 60 * s,
+    XSizeHints sh = { .flags = PMinSize | PResizeInc | PBaseSize, .min_width = 200 * s, .min_height = 100 * s,
                       .width_inc = s, .height_inc = s };
     if (fl & Z_FIXED) {
         sh.flags = PMinSize | PMaxSize;
@@ -113,7 +269,7 @@ Win *z_open(const char *cls, const char *title, int x, int y, int w, int h, unsi
     XSetWMNormalHints(zd, v->id, &sh);
     XWMHints wh = { .flags = InputHint | StateHint, .input = !(fl & Z_DOCK), .initial_state = NormalState };
     XSetWMHints(zd, v->id, &wh);
-    const char *type = fl & Z_DOCK ? "_NET_WM_WINDOW_TYPE_DOCK" : fl & Z_DIALOG ? "_NET_WM_WINDOW_TYPE_DIALOG"
+    const char *type = fl & Z_DOCK ? "_NET_WM_WINDOW_TYPE_DOCK" : fl & Z_DESKTOP ? "_NET_WM_WINDOW_TYPE_DESKTOP" : fl & Z_DIALOG ? "_NET_WM_WINDOW_TYPE_DIALOG"
                      : "_NET_WM_WINDOW_TYPE_NORMAL";
     Atom ta = XInternAtom(zd, type, False);
     XChangeProperty(zd, v->id, XInternAtom(zd, "_NET_WM_WINDOW_TYPE", False), XA_ATOM, 32, PropModeReplace,
@@ -122,12 +278,59 @@ Win *z_open(const char *cls, const char *title, int x, int y, int w, int h, unsi
     XChangeProperty(zd, v->id, XInternAtom(zd, "_NET_WM_PID", False), XA_CARDINAL, 32, PropModeReplace,
                     (unsigned char *)&pid, 1);
     alloc_surface(v);
-    wins[nwins++] = v;
+    if (fl & Z_SEE) {                       /* remember what is behind it */
+        XImage *i = XGetImage(zd, zroot, x * s, y * s, w * s, h * s, AllPlanes, ZPixmap);
+        if (i && i->bits_per_pixel == 32) {
+            v->under = malloc((size_t)w * s * h * s * 4);
+            for (int r = 0; r < h * s; r++) memcpy(v->under + (size_t)r * w * s, i->data + r * i->bytes_per_line, w * s * 4);
+        }
+        if (i) XDestroyImage(i);
+    }
+    for (int i = 0; i < 24; i++) if (!wins[i]) { wins[i] = v; if (i >= nwins) nwins = i + 1; break; }
     zg = v;
     return v;
 }
 
-static const char *const *find_icon(const char *name) {
+void z_close(Win *w) {
+    for (int i = 0; i < nwins; i++) if (wins[i] == w) wins[i] = NULL;
+    XDestroyWindow(zd, w->id);
+    XFlush(zd);
+    free_image(w);
+    free(w->px); free(w->shown); free(w->under); free(w->rgb);
+    if (zg == w) zg = NULL;
+    free(w);
+}
+
+Win *z_app(const char *cls, const char *title, const char *ic, int w, int h, unsigned fl) {
+    if (!zd) z_init();
+    if (!(fl & Z_FIXED)) { if (w > zlw - 24) w = zlw - 24; if (h > zlh - 56) h = zlh - 56; }
+    Win *v = z_open(cls, title, -1, -1, w, h, fl);
+    z_icon(v, ic);
+    XMapWindow(zd, v->id);
+    return v;
+}
+
+void z_grab(Win *w) {
+    for (int i = 0; i < 60; i++) {
+        int k = XGrabKeyboard(zd, w->id, False, GrabModeAsync, GrabModeAsync, CurrentTime);
+        int p = XGrabPointer(zd, w->id, True, ButtonPressMask | ButtonReleaseMask | PointerMotionMask,
+                             GrabModeAsync, GrabModeAsync, None, None, CurrentTime);
+        if (k == GrabSuccess && p == GrabSuccess) return;
+        usleep(20000);
+    }
+}
+
+void z_rgb(Win *w, int x, int y, int rw, int rh, uint32_t *px) {
+    free(w->rgb);
+    w->rgb = NULL;
+    w->full = 1;
+    if (!px || rw <= 0 || rh <= 0) return;
+    w->rgb = malloc((size_t)rw * rh * 4);
+    memcpy(w->rgb, px, (size_t)rw * rh * 4);
+    w->rx = x * zscale; w->ry = y * zscale; w->rw = rw; w->rh = rh;
+}
+
+const char *const *icon_rows(const char *name) {
     for (int i = 0; zicons[i].name; i++)
         if (!strcmp(zicons[i].name, name)) return zicons[i].rows;
     return NULL;
@@ -136,7 +339,7 @@ static const char *const *find_icon(const char *name) {
 static int hexv(char c) { return c == '.' ? CLEAR : c <= '9' ? c - '0' : c - 'A' + 10; }
 
 void z_icon(Win *w, const char *name) {
-    const char *const *r = find_icon(name);
+    const char *const *r = icon_rows(name);
     if (!r) return;
     enum { K = 3, N = 16 * K };
     static unsigned long d[2 + N * N];
@@ -144,7 +347,7 @@ void z_icon(Win *w, const char *name) {
     for (int y = 0; y < N; y++)
         for (int x = 0; x < N; x++) {
             int c = hexv(r[y / K][x / K]);
-            d[2 + y * N + x] = c == CLEAR ? 0 : 0xFF000000UL | pal[c];
+            d[2 + y * N + x] = c == CLEAR ? 0 : 0xFF000000UL | pal[PIC(c)];
         }
     XChangeProperty(zd, w->id, XInternAtom(zd, "_NET_WM_ICON", False), XA_CARDINAL, 32, PropModeReplace,
                     (unsigned char *)d, 2 + N * N);
@@ -163,23 +366,42 @@ void z_present(Win *w) {
     for (int y = 0; y < w->h; y++) {
         uint8_t *a = w->px + y * w->w, *b = w->shown + y * w->w;
         if (!w->full && !memcmp(a, b, w->w)) continue;
+        if (w->busy) { XSync(zd, False); w->busy = 0; }         /* wait until the last picture has been read */
         memcpy(b, a, w->w);
-        uint32_t *line = (uint32_t *)(w->img->data + (size_t)y * s * w->img->bytes_per_line), *o = line;
-        for (int x = 0; x < w->w; x++)
-            for (int k = 0; k < s; k++) *o++ = pal[a[x] & 15];
-        for (int k = 1; k < s; k++)
-            memcpy((char *)line + k * w->img->bytes_per_line, line, w->img->bytes_per_line);
+        char *dst = w->img->data + (size_t)y * s * w->img->bytes_per_line;
+        int see = w->under && memchr(a, SEE, w->w) != NULL;
+        for (int k = 0; k < s; k++, dst += w->img->bytes_per_line) {
+            uint32_t *o = (uint32_t *)dst;
+            if (k && !see) { memcpy(dst, dst - w->img->bytes_per_line, w->img->bytes_per_line); continue; }
+            const uint32_t *back = see ? w->under + (size_t)(y * s + k) * w->w * s : NULL;
+            for (int x = 0; x < w->w; x++, o += s, back += see ? s : 0)
+                if (see && a[x] == SEE) memcpy(o, back, s * 4);
+                else { uint32_t v = pal[a[x] & 63]; for (int q = 0; q < s; q++) o[q] = v; }
+        }
+        for (int k = 0; w->rgb && k < s; k++) {
+            int ry = y * s + k - w->ry, n = w->rw;
+            if (ry < 0 || ry >= w->rh) continue;
+            if (w->rx + n > w->w * s) n = w->w * s - w->rx;
+            if (n > 0) memcpy(w->img->data + (size_t)(y * s + k) * w->img->bytes_per_line + w->rx * 4, w->rgb + (size_t)ry * w->rw, n * 4);
+        }
         if (y0 < 0) y0 = y;
         y1 = y;
     }
     w->full = 0;
-    if (y0 >= 0) XPutImage(zd, w->id, gc, w->img, 0, y0 * s, 0, y0 * s, w->w * s, (y1 - y0 + 1) * s);
+    if (y0 >= 0) send_image(w, 0, y0 * s, w->w * s, (y1 - y0 + 1) * s);
     XFlush(zd);
 }
 
 static Win *win_of(Window id) {
-    for (int i = 0; i < nwins; i++) if (wins[i]->id == id) return wins[i];
+    for (int i = 0; i < nwins; i++) if (wins[i] && wins[i]->id == id) return wins[i];
     return NULL;
+}
+
+/* Is this the notice that settings were changed? Then the colours are loaded again. */
+int z_settings(const XEvent *x) {
+    if (x->type != PropertyNotify || x->xproperty.window != zroot || x->xproperty.atom != a_settings) return 0;
+    if (load_theme()) for (int i = 0; i < nwins; i++) if (wins[i]) wins[i]->full = 1;
+    return 1;
 }
 
 int z_next(int ms, Ev *e) {
@@ -198,9 +420,10 @@ int z_next(int ms, Ev *e) {
         Win *w = e->win = win_of(x->xany.window);
         switch (x->type) {
         case Expose:
-            if (w) XPutImage(zd, w->id, gc, w->img, x->xexpose.x, x->xexpose.y, x->xexpose.x, x->xexpose.y,
-                             x->xexpose.width, x->xexpose.height);
+            if (w) send_image(w, x->xexpose.x, x->xexpose.y, x->xexpose.width, x->xexpose.height);
             continue;
+        case PropertyNotify:
+            return e->type = z_settings(x) ? EV_THEME : EV_OTHER;
         case MappingNotify:
             XRefreshKeyboardMapping(&x->xmapping);
             continue;
@@ -231,6 +454,12 @@ int z_next(int ms, Ev *e) {
             else if (k == XK_KP_Decimal) e->ch = '.';
             else if (k == XK_KP_Enter) e->key = XK_Return;
             else if (k >= 32 && k < 127) e->ch = k;
+            if (!(x->xkey.state & (ControlMask | Mod1Mask | Mod4Mask))) {
+                KeySym here = k;
+                XkbLookupKeySym(zd, x->xkey.keycode, x->xkey.state, &used, &here);
+                if (e->ch && k >= 0xFF00) snprintf(e->text, sizeof e->text, "%c", e->ch);
+                else if (xkb_keysym_to_utf8(here, e->text, sizeof e->text) <= 1 || (unsigned char)e->text[0] < 32 || e->text[0] == 127) e->text[0] = 0;
+            }
             return e->type = w ? EV_KEY : EV_OTHER;
         }
         case ButtonPress:
@@ -242,7 +471,15 @@ int z_next(int ms, Ev *e) {
             if (x->xbutton.y < 0) e->y = -1;
             ui_mx = e->x;
             ui_my = e->y;
+            e->mods = x->xbutton.state;
             e->button = x->xbutton.button;
+            if (x->type == ButtonPress && e->button == 1) {
+                long now = z_ms();
+                click_two = now - click_t < 420 && abs(e->x - click_x) < 4 && abs(e->y - click_y) < 4;
+                click_t = click_two ? 0 : now;
+                click_x = e->x;
+                click_y = e->y;
+            }
             if (e->button >= 4 && e->button <= 7) {
                 if (x->type == ButtonRelease) continue;
                 e->button = e->button == 4 ? 1 : e->button == 5 ? -1 : 0;
@@ -271,6 +508,8 @@ int z_next(int ms, Ev *e) {
 void pset(int x, int y, int c) {
     if (x >= 0 && y >= 0 && x < zg->w && y < zg->h) zg->px[y * zg->w + x] = c;
 }
+
+int pget(int x, int y) { return x >= 0 && y >= 0 && x < zg->w && y < zg->h ? zg->px[y * zg->w + x] : -1; }
 
 void rect(int x, int y, int w, int h, int c) {
     if (x < 0) { w += x; x = 0; }
@@ -302,6 +541,7 @@ int dither(int x, int y, int a, int b, double t) {
 }
 
 static const uint8_t *glyph(unsigned cp) {
+    if (own_font && cp > 32 && cp < 127) return zuruk[cp - 33];
     int lo = 0, hi = ZFONT_N - 1;
     while (lo <= hi) {
         int m = (lo + hi) / 2;
@@ -311,7 +551,7 @@ static const uint8_t *glyph(unsigned cp) {
     return cp == '?' ? zfont[0].g : glyph('?');
 }
 
-static unsigned utf8(const char **p) {
+unsigned utf8_next(const char **p) {
     const unsigned char *s = (const unsigned char *)*p;
     unsigned c = *s++;
     int n = c >= 0xF0 ? 3 : c >= 0xE0 ? 2 : c >= 0xC0 ? 1 : 0;
@@ -323,21 +563,21 @@ static unsigned utf8(const char **p) {
 
 int ulen(const char *s) {
     int n = 0;
-    while (*s) { utf8(&s); n++; }
+    while (*s) { utf8_next(&s); n++; }
     return n;
 }
 
-static int is_rtl(unsigned c) { return c >= 0x590 && c < 0x700; }
+int rtl(unsigned c) { return c >= 0x590 && c < 0x700; }
 
 int textn(int x, int y, const char *s, int max, int fg, int bg) {
     unsigned cp[256];
     int n = 0;
-    while (*s && n < 256) cp[n++] = utf8(&s);
+    while (*s && n < 256) cp[n++] = utf8_next(&s);
     if (n > max) { n = max; if (max > 2) cp[n - 1] = cp[n - 2] = '.'; }
     for (int i = 0; i < n; i++)             /* flip runs of Hebrew so they read right to left */
-        if (is_rtl(cp[i])) {
+        if (rtl(cp[i])) {
             int j = i;
-            while (j + 1 < n && (is_rtl(cp[j + 1]) || (cp[j + 1] == ' ' && j + 2 < n && is_rtl(cp[j + 2])))) j++;
+            while (j + 1 < n && (rtl(cp[j + 1]) || (cp[j + 1] == ' ' && j + 2 < n && rtl(cp[j + 2])))) j++;
             for (int a = i, b = j; a < b; a++, b--) { unsigned t = cp[a]; cp[a] = cp[b]; cp[b] = t; }
             i = j;
         }
@@ -354,7 +594,7 @@ int text(int x, int y, const char *s, int fg, int bg) { return textn(x, y, s, 25
 
 void bigtext(int x, int y, const char *s, int fg, int k) {
     while (*s) {
-        const uint8_t *g = glyph(utf8(&s));
+        const uint8_t *g = glyph(utf8_next(&s));
         for (int r = 0; r < 8; r++)
             for (int b = 0; b < 8; b++) if (g[r] & (0x80 >> b)) rect(x + b * k, y + r * k, k, k, fg);
         x += 8 * k;
@@ -362,10 +602,16 @@ void bigtext(int x, int y, const char *s, int fg, int k) {
 }
 
 void icon(int x, int y, const char *name) {
-    const char *const *r = find_icon(name);
+    const char *const *r = icon_rows(name);
     if (!r) return;
     for (int j = 0; j < 16; j++)
-        for (int i = 0; i < 16; i++) { int c = hexv(r[j][i]); if (c != CLEAR) pset(x + i, y + j, c); }
+        for (int i = 0; i < 16; i++) { int c = hexv(r[j][i]); if (c != CLEAR) pset(x + i, y + j, PIC(c)); }
+}
+
+void icon_big(int x, int y, const char *name, int k) {
+    const char *const *r = icon_rows(name);
+    for (int j = 0; r && j < 16; j++)
+        for (int i = 0; i < 16; i++) { int c = hexv(r[j][i]); if (c != CLEAR) rect(x + i * k, y + j * k, k, k, PIC(c)); }
 }
 
 /* A double-line text frame with a title and [X], like the window borders. */
@@ -402,14 +648,16 @@ int over(int x, int y, int w, int h) {
     return ui_mx >= x && ui_my >= y && ui_mx < x + w && ui_my < y + h && (!ui || !ui->win || ui->win == zg);
 }
 
+int dblclick(void) { return click_two; }
+
 int hit(int x, int y, int w, int h) {
     return ui && ui->type == EV_DOWN && ui->button == 1 && over(x, y, w, h);
 }
 
 int button(int x, int y, const char *label, int fg, int bg) {
     int w = ulen(label) * 8 + 12, hot = over(x, y, w, 13);
-    rect(x, y, w, 13, hot ? YELLOW : bg);
-    text(x + 6, y + 3, label, hot ? RED : fg, CLEAR);
+    rect(x, y, w, 13, hot ? HBG : bg);
+    text(x + 6, y + 3, label, hot ? HFG : fg, CLEAR);
     return hit(x, y, w, 13);
 }
 
@@ -472,6 +720,8 @@ void launch(const char *cmd) {
         if (fork() == 0) {
             const char *home = getenv("HOME");
             if (home && chdir(home)) {}
+            for (int i = 3; i < 64; i++) close(i);
+            setenv("ZIG_FROM_MENU", "1", 1);
             int nul = open("/dev/null", O_RDWR);
             dup2(nul, 0);
             dup2(nul, 1);
@@ -493,4 +743,11 @@ char *data_path(const char *name, char *buf, int cap) {
     mkdir(buf, 0755);
     snprintf(buf + strlen(buf), cap - strlen(buf), "/%s", name);
     return buf;
+}
+
+int full_path(const char *name, char *out, int cap) {
+    char b[PATH_MAX];
+    if (!realpath(name, b) || (int)strlen(b) >= cap) return 0;
+    strcpy(out, b);
+    return 1;
 }

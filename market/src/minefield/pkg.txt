@@ -1,0 +1,7 @@
+name: minefield
+title: Minefield
+version: 1.0
+kind: game
+icon: fire
+run: mines.zs
+about: Find all the mines without stepping on one.

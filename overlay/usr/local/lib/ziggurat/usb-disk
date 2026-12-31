@@ -1,7 +1,9 @@
 #!/bin/bash
 # Opens a USB disk under ~/USB when it is plugged in, and tidies up when it is pulled out.
 dev=/dev/$2
-base=/home/user/USB
+# the person who is using the desktop right now
+u=$(ps -o user= -C ziggurat-session 2>/dev/null | grep -v '^_' | tail -1 | tr -d ' '); u=${u:-user}
+id=$(id -u "$u") gid=$(id -g "$u") base=/home/$u/USB
 note=/run/ziggurat/usb-$2
 case $1 in
 open)
@@ -9,21 +11,28 @@ open)
     fs=$(blkid -o value -s TYPE "$dev")
     dir=$base/${label:-$2}
     [ -e "$dir" ] && dir="$dir-$2"
-    install -d -o user -g user "$base" "$dir"
+    install -d -o "$u" -g "$gid" "$base" "$dir"
     case $fs in
-        vfat|exfat) opt=uid=1000,gid=1000,utf8 ;;
-        ntfs) fs=ntfs3 opt=uid=1000,gid=1000 ;;
+        vfat|exfat) opt=uid=$id,gid=$gid,utf8 ;;
+        ntfs) fs=ntfs3 opt=uid=$id,gid=$gid ;;
         *) opt=defaults ;;
     esac
-    [ "$fs" = exfat ] && opt=uid=1000,gid=1000
+    [ "$fs" = exfat ] && opt=uid=$id,gid=$gid
     if mount -t "$fs" -o "$opt,nosuid,nodev,noatime" "$dev" "$dir" || mount -t "$fs" -o "$opt,nosuid,nodev,ro" "$dev" "$dir"; then
         echo "$dir" > "$note"
+        # tell the person, if the desktop is running, and make a backup if they asked for one on this stick
+        if e=$(tr '\0' '\n' < "/proc/$(pgrep -u "$u" -f '^zigui bar' | head -1)/environ" 2>/dev/null | grep -E '^(DISPLAY|XAUTHORITY|DBUS_SESSION_BUS_ADDRESS|XDG_RUNTIME_DIR)='); then
+            as() { runuser -u "$u" -- env $e HOME="/home/$u" PATH=/usr/local/bin:/usr/bin:/bin "$@"; }
+            as zsound usb & as zigui say "USB stick" "${dir##*/} is on the desktop and in Scribe." usb
+            [ -e "$dir/.ziggurat-ark" ] && as systemd-run --user -q ark auto "$dir"
+        fi
+        exit 0
     else
         rmdir "$dir"
         exit 1
     fi ;;
 close)
-    dir=$(cat "$note" 2>/dev/null) || exit 0
+    dir=$(cat "$note" 2>/dev/null) || exit 0; base=${dir%/*}
     umount "$dir" 2>/dev/null || umount -l "$dir"
     rmdir "$dir" "$base" 2>/dev/null
     rm -f "$note" ;;

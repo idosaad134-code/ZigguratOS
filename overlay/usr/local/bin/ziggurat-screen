@@ -1,0 +1,36 @@
+#!/bin/bash
+# ziggurat-screen 1920x1080    changes the screen size, and goes back by itself if nobody confirms it
+# ziggurat-screen scale 3      makes everything bigger or smaller (auto, 2, 3 or 4)
+# ziggurat-screen start        used when the desktop starts
+main_output() { xrandr --current | awk '/ connected primary/ { print $1; f = 1; exit } / connected [0-9]/ && !o { o = $1 } END { if (!f) print o }'; }
+size_now() { xrandr --current | awk -v o="$1" '$1 == o { for (i = 2; i <= NF; i++) if ($i ~ /^[0-9]+x[0-9]+\+/) { split($i, a, "+"); print a[1]; exit } }'; }
+fit() {     # how many real pixels make one of ours
+    local h s want
+    h=$(size_now "$(main_output)"); h=${h#*x}
+    want=$(zigui conf get scale auto)
+    s=$(( (${h:-1080} + 270) / 540 ))
+    [[ $want =~ ^[2-4]$ ]] && s=$want
+    [ $s -lt 2 ] && s=2; [ $s -gt 4 ] && s=4
+    while [ $s -gt 2 ] && [ $(( ${h:-1080} / s )) -lt 300 ]; do s=$((s - 1)); done
+    xprop -root -f _ZIGGURAT_SCALE 32c -set _ZIGGURAT_SCALE $s
+    echo $s
+}
+out=$(main_output)
+case $1 in
+start)
+    want=$(zigui conf get screen)               # saved as OUTPUT:1920x1080
+    if [ "${want%%:*}" = "$out" ] && [ "$out" ] && [ "${want#*:}" != "$(size_now "$out")" ]; then xrandr --output "$out" --mode "${want#*:}"; fi
+    fit ;;
+scale)
+    zigui conf set scale "$2"
+    fit >/dev/null; ziggurat-theme; pkill -u "$UID" -f '^zigui (bar|desk|notes)' ;;
+[0-9]*x[0-9]*)
+    was=$(size_now "$out")
+    [ "$1" = "$was" ] && exit 0
+    xrandr --output "$out" --mode "$1" || { zigui say "Screen" "This monitor doesn't take $1." screen; exit 1; }
+    fit >/dev/null; ziggurat-theme
+    sleep 1
+    if zigui keep "$1"; then zigui conf set screen "$out:$1"
+    else xrandr --output "$out" --mode "$was"; fit >/dev/null; ziggurat-theme; fi ;;
+*) sed -n '2,3s/^# //p' "$0" ;;
+esac

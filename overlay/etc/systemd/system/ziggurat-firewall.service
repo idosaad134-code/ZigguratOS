@@ -1,0 +1,14 @@
+[Unit]
+Description=Close the PC to others on the network
+DefaultDependencies=no
+After=local-fs.target systemd-modules-load.service
+Before=network-pre.target
+Wants=network-pre.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/lib/ziggurat/firewall start
+
+[Install]
+WantedBy=multi-user.target graphical.target

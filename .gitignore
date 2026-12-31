@@ -4,3 +4,4 @@
 /ui/icons.h
 /build/settings.local.sh
 __pycache__/
+/ui/themes.h

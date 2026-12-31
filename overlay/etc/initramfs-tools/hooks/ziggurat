@@ -1,9 +1,10 @@
 #!/bin/sh -e
 [ "$1" = prereqs ] && exit 0
 . /usr/share/initramfs-tools/hook-functions
-for m in loop squashfs overlay isofs udf vfat exfat ext4 nls_cp437 nls_iso8859-1 nls_utf8 usb-storage uas sd_mod sr_mod cdrom; do manual_add_modules $m; done
-for b in /usr/sbin/blkid /usr/sbin/blockdev /usr/sbin/sfdisk /usr/sbin/mkfs.ext4 /usr/sbin/e2fsck /usr/sbin/losetup /usr/bin/partx; do
-	copy_exec $b /usr/sbin
+for m in loop squashfs overlay isofs udf vfat exfat ext4 nls_cp437 nls_iso8859-1 nls_utf8 usb-storage uas sd_mod sr_mod cdrom \
+	dm_mod dm_crypt aesni_intel xts cbc essiv sha256 algif_skcipher usbhid hid_generic; do manual_add_modules $m; done
+for b in /usr/sbin/blkid /usr/sbin/blockdev /usr/sbin/sfdisk /usr/sbin/mkfs.ext4 /usr/sbin/e2fsck /usr/sbin/losetup /usr/bin/partx /usr/sbin/cryptsetup /usr/lib/x86_64-linux-gnu/libgcc_s.so.1; do
+	case $b in */lib/*) copy_exec $b ;; *) copy_exec $b /usr/sbin ;; esac
 done
 copy_exec /usr/bin/gnudd /usr/bin
 cp /etc/mke2fs.conf "$DESTDIR/etc/" 2>/dev/null || true

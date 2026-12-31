@@ -1,0 +1,29 @@
+#!/bin/bash
+# Gives the chosen colours to everything that is not one of our own windows: window borders, terminals, Firefox, GTK.
+# Our own windows follow by themselves. Runs when the desktop starts and when the theme changes.
+S=/usr/local/share/ziggurat R=/usr/local/lib/ziggurat/recolour
+t=$(zigui conf get theme temple)
+grep -q "^$t " $S/themes || t=temple
+s=$(xprop -root _ZIGGURAT_SCALE 2>/dev/null | sed -n 's/.*= //p'); s=${s:-2}
+font='Px IBM CGA'; [ "$(zigui conf get font classic)" = uruk ] && font=Uruk
+dpi=96; [ "$s" = 3 ] && dpi=120; [ "$s" = 4 ] && dpi=192
+xfconf-query -c xfwm4 -p /general/theme -n -t string -s "Ziggurat-$t-$s" &
+xfconf-query -c xfwm4 -p /general/title_font -n -t string -s "$font $((8 * s))px" &
+sed -e "s/@FONT@/$font/g" -e "s/@PX@/$((8 * s))/g" -e "s/@PAD@/$((3 * s))/g" -e "s/@CUR@/$((16 * s))/g" -e "s/@DPI@/$dpi/g" $S/Xresources | $R "$t" | xrdb -nocpp -merge -
+# terminals that are open already
+read -ra c <<< "$(grep "^$t " $S/themes)"
+seq=
+for ((i = 0; i < 16; i++)); do k=$((i ^ (i & 5 ? (i & 5) == 5 ? 0 : 5 : 0))); seq+=$'\e]4;'"$k;#${c[i + 1]}"$'\a'; done   # terminals count red and blue the other way round
+seq+=$'\e]10;#'"${c[2]}"$'\a\e]11;#'"${c[16]}"$'\a\e]12;#'"${c[2]}"$'\a\e]17;#'"${c[17]}"$'\a\e]19;#'"${c[18]}"$'\a'
+for p in $(pgrep -u "$UID" -x xterm); do
+    for k in $(pgrep -P "$p"); do tty=$(readlink "/proc/$k/fd/0"); [[ $tty == /dev/pts/* ]] && printf %s "$seq" > "$tty" 2>/dev/null; done
+done
+# Firefox and GTK read these when they start
+fs=$(awk -v s="$s" -v d=$dpi 'BEGIN{printf "%.2f", 8*s*96/d}')
+f=~/.mozilla/firefox/ziggurat/chrome/userChrome.css
+mkdir -p "${f%/*}" ~/.config/gtk-3.0 ~/.themes/Ziggurat/gtk-3.0
+sed -e "s/@FS@/$fs/g" -e "s/@FONT@/$font/g" $S/userChrome.css | $R "$t" > "$f"
+$R "$t" < /usr/share/themes/Ziggurat/gtk-3.0/gtk.css > ~/.themes/Ziggurat/gtk-3.0/gtk.css
+$R "$t" < $S/start/index.html | sed -n '/<style>/,/<\/style>/{/style>/d;p}' | sudo -n tee /var/lib/ziggurat/start.css >/dev/null 2>&1
+wait
+exit 0

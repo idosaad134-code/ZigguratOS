@@ -1,0 +1,5 @@
+#!/bin/sh
+# Tells the screen how long to wait before the screensaver starts and before the monitor switches off (minutes, 0 = never).
+s=$(zigui conf get saver-minutes 10) o=$(zigui conf get screen-off-minutes 30)
+xset s $((s * 60)) 0; xset s noblank
+if [ "$o" = 0 ]; then xset dpms 0 0 0; else xset dpms $((o * 60)) $((o * 60)) $((o * 60)); fi

@@ -4,11 +4,32 @@
 Z=/run/ziggurat
 LABEL=ZIGGURATOS
 
-say() { printf '  %s\n' "$*" > /dev/console; }
+# Every step gets a line in our own style, below the picture (see init-top/ziggurat-banner). Long ones are broken between two words.
+e=$(printf '\033')
+below="${e}7$e[13r${e}8"
+lines() { printf '%s' "$below" > /dev/console; printf '%s\n' "$2" | fold -s -w $(( ${wide:-80} - 4 )) | while IFS= read -r l; do printf '\033[%sm  %s\033[34m\n' "$1" "$l"; done > /dev/console; }
+say() { lines 35 "$*"; }
 
 fail() {
-	printf '\033[31m\n  %s\033[34m\n\n' "$*" > /dev/console
+	drawn
+	echo > /dev/console
+	lines 31 "$*"
 	panic "ZigguratOS could not start"
+}
+
+# Waits until the picture is complete (or takes far too long), and gives the whole screen back.
+drawn() {
+	n=0
+	until [ -e $Z/drawn ] || [ $n -gt 20 ]; do sleep 0.1; n=$(( n + 1 )); done
+	printf '%s' "${e}7$e[r${e}8" > /dev/console
+	below=
+}
+
+# Questions need more lines than a small screen has below the picture.
+room() {
+	[ "$high" -ge 24 ] && return
+	drawn
+	printf '\033[2J\033[2;1H' > /dev/console
 }
 
 # The disk that a partition belongs to: sdb1 -> sdb
@@ -63,21 +84,28 @@ save_in_partition() {
 	[ "$last" ] || { why="the stick's layout is not the expected one"; return 1; }
 	ss=$(blockdev --getss "$dev"); size=$(blockdev --getsize64 "$dev")
 	start=$(( (last + 4096) / 4096 * 4096 ))
-	[ $(( size - start * ss )) -ge 268435456 ] || { why="the USB stick has no free space"; return 1; }
+	count=$(( (size / ss - 34) / 2048 * 2048 - start ))
+	[ $(( count * ss )) -ge 268435456 ] || { why="the USB stick has no free space"; return 1; }
 	say "First start: making room to save ..."
+	# Formatted first, and only then entered in the partition table: if the PC is switched off halfway, the next start simply begins again.
+	why="the save area could not be prepared"
+	part=$(losetup -f --show -o $(( start * ss )) --sizelimit $(( count * ss )) "$dev") || return 1
+	mkfs.ext4 -q -F -m 1 -L ZIGSAVE "$part" >/dev/null 2>&1; ok=$?
+	sync; losetup -d "$part"
+	[ $ok = 0 ] || return 1
 	before=$(ls -d /sys/class/block/"$disk"/*/partition | wc -l)
 	gnudd if="$dev" of=/tmp/mbr bs=1 skip=462 count=48 2>/dev/null
-	echo "start=$start, type=0FC63DAF-8483-4772-8E79-3D69D8477DE4, name=ZIGSAVE" | sfdisk --no-reread -q -a "$dev" >/dev/null 2>&1
+	echo "start=$start, size=$count, type=0FC63DAF-8483-4772-8E79-3D69D8477DE4, name=ZIGSAVE" | sfdisk --no-reread -q -a "$dev" >/dev/null 2>&1
 	gnudd if=/tmp/mbr of="$dev" bs=1 seek=462 count=48 conv=notrunc 2>/dev/null
 	partx -u "$dev" >/dev/null 2>&1 || partx -a "$dev" >/dev/null 2>&1
-	udevadm settle
+	udevadm settle --timeout=10
 	new=
 	for q in /sys/class/block/"$disk"/*/start; do
 		[ "$(cat "$q")" = $(( start * ss / 512 )) ] && { new=${q%/start}; new=/dev/${new##*/}; }
 	done
 	after=$(ls -d /sys/class/block/"$disk"/*/partition | wc -l)
 	if [ -z "$new" ] || [ ! -b "$new" ] || [ "$after" -le "$before" ]; then why="the stick would not take a save area"; return 1; fi
-	mkfs.ext4 -q -F -m 1 -L ZIGSAVE "$new" >/dev/null 2>&1 && mount -t ext4 -o noatime "$new" $Z/save && return 0
+	mount -t ext4 -o noatime "$new" $Z/save && return 0
 	why="the save area could not be prepared"
 	return 1
 }
@@ -107,12 +135,147 @@ save_in_file() {
 	return 1
 }
 
+# ---- password protection: the files live in an encrypted container (LUKS) on the stick
+
+export DM_DISABLE_UDEV=1
+
+secret() {	# secret "question"    leaves the answer in $pw
+	printf '  %s \033[31m' "$1" > /dev/console
+	stty -echo < /dev/console
+	IFS= read -r pw < /dev/console
+	stty echo < /dev/console
+	printf '\033[34m\n' > /dev/console
+}
+
+open_box() {	# open_box <file>    needs $pw
+	box=$(losetup -f --show "$1") || return 1
+	printf %s "$pw" | cryptsetup open --type luks2 --key-file - "$box" zigsave 2>/dev/null && return 0
+	losetup -d "$box"
+	return 1
+}
+
+# Moves everything from one folder to another, exactly as it is. Uses the real system's tar, which knows all file details.
+carry() {	# carry <from> <to> <what>
+	mount -o bind "$1" $Z/system/mnt && mount -o bind "$2" $Z/system/media || return 1
+	all=$(du -s "$1/$3" | cut -f1)
+	( while sleep 1; do printf '\r  %3d%% ' $(( $(du -s "$2" 2>/dev/null | cut -f1) * 100 / (all + 1) )) > /dev/console; done ) & bar=$!
+	chroot $Z/system /bin/sh -c "cd /mnt && tar --xattrs '--xattrs-include=*' --acls --numeric-owner -cf - '$3' | tar --xattrs '--xattrs-include=*' --acls --numeric-owner -xpf - -C /media && [ \$(cd /mnt && find '$3' | wc -l) = \$(cd /media && find '$3' | wc -l) ]"
+	ok=$?
+	kill $bar 2>/dev/null
+	printf '\r       \r' > /dev/console
+	umount $Z/system/mnt; umount $Z/system/media
+	return $ok
+}
+
+protect() {
+	outer=$Z/save
+	rm -f $outer/save.new
+	room
+	lines 31 "Protect your files"
+	lines 34 "Pick a password. You type it at every start, on an English keyboard."
+	while :; do
+		secret "New password:"; one=$pw
+		[ ${#one} -ge 4 ] || { say "Please use at least 4 characters. (Turn the PC off to change your mind.)"; continue; }
+		secret "The same again:"
+		[ "$one" = "$pw" ] && break
+		say "Those two were different. Once more:"
+	done
+	used=$(du -s $outer/changes | cut -f1)
+	set -- $(stat -f -c '%a %S' $outer)
+	size=$(( ($1 * $2 / 1024 + used) * 96 / 100 / 1024 - 64 ))
+	say "Locking your files. Please leave the PC on ..."
+	gnudd if=/dev/zero of=$outer/save.new bs=1M count=0 seek=$size 2>/dev/null &&
+		printf %s "$pw" | cryptsetup -q luksFormat --type luks2 --pbkdf argon2id --pbkdf-memory 262144 --iter-time 1500 --key-file - $outer/save.new &&
+		open_box $outer/save.new && mkfs.ext4 -q -m 1 -E lazy_itable_init=1 -L ZIGINNER /dev/mapper/zigsave && mkdir -p $Z/inner &&
+		mount -t ext4 -o noatime /dev/mapper/zigsave $Z/inner && carry $outer $Z/inner changes && sync
+	if [ $? != 0 ]; then
+		say "That did not work. Your files are unchanged and not protected."
+		umount $Z/inner 2>/dev/null; cryptsetup close zigsave 2>/dev/null; [ "$box" ] && losetup -d "$box" 2>/dev/null
+		rm -f $outer/save.new $outer/protect-next
+		sleep 4
+		return 1
+	fi
+	mv $outer/save.new $outer/save.locked && sync
+	rm -rf $outer/changes $outer/work $outer/protect-next
+	sync
+	mkdir -p $Z/outer
+	mount -o move $Z/save $Z/outer; mount -o move $Z/inner $Z/save
+	: > $Z/locked
+	say "Done. Your files are protected."
+}
+
+unlock() {
+	mkdir -p $Z/outer
+	mount -o move $Z/save $Z/outer
+	room
+	lines 31 "Your files are protected"
+	lines 34 "Just press Enter to start without them."
+	tries=0
+	while [ $tries -lt 8 ]; do
+		secret "Password:"
+		[ "$pw" ] || break
+		if open_box $Z/outer/save.locked; then
+			e2fsck -p /dev/mapper/zigsave >/dev/null 2>&1
+			mount -t ext4 -o noatime /dev/mapper/zigsave $Z/save || { say "The protected files are damaged."; break; }
+			rm -rf $Z/outer/changes $Z/outer/work $Z/outer/protect-next
+			: > $Z/locked
+			[ -e $Z/save/unprotect-next ] && unprotect
+			return 0
+		fi
+		say "That is not the right password."
+		tries=$(( tries + 1 ))
+	done
+	umount $Z/outer
+	why="the password for your files was not given"
+	return 1
+}
+
+unprotect() {
+	rm -f $Z/save/unprotect-next
+	used=$(du -s $Z/save/changes | cut -f1)
+	set -- $(stat -f -c '%a %S' $Z/outer)
+	[ $(( $1 * $2 / 1024 )) -gt $(( used + 102400 )) ] || { say "Not enough free space on the stick to unlock the files. They stay protected."; sleep 4; return; }
+	say "Turning your files back into normal files. Please leave the PC on ..."
+	rm -rf $Z/outer/changes
+	if carry $Z/save $Z/outer changes; then
+		sync
+		umount $Z/save; cryptsetup close zigsave; losetup -d "$box"
+		rm -f $Z/outer/save.locked $Z/locked
+		sync
+		mount -o move $Z/outer $Z/save
+		say "Done. The password is gone."
+	else
+		rm -rf $Z/outer/changes
+		say "That did not work. Your files stay protected."
+		sleep 4
+	fi
+}
+
+# ---- what the Recovery menu asked for
+repairs() {
+	if [ -e $Z/save/repair-next ]; then
+		say "Checking every file on the stick ..."
+		dev=$(sed -n "s|^\([^ ]*\) $Z/save .*|\1|p" /proc/mounts | tail -n 1)
+		umount $Z/save && e2fsck -f -y "$dev" > /tmp/repair 2>&1
+		mount -t ext4 -o noatime "$dev" $Z/save || fail "The save area could not be repaired."
+		cp /tmp/repair $Z/save/repair-report; rm -f $Z/save/repair-next
+	fi
+	if [ -e $Z/save/reset-next ]; then
+		say "Putting the original system back. Your own files stay ..."
+		rm -rf $Z/save/old-system; mkdir -p $Z/save/old-system
+		for d in $Z/save/changes/*; do case $d in */home) ;; *) mv "$d" $Z/save/old-system/ ;; esac; done
+		rm -rf $Z/save/work $Z/save/reset-next
+	fi
+}
+
 mountroot() {
 	nosave=
 	for x in $(cat /proc/cmdline); do
 		case $x in nosave) nosave=1 ;; esac
 	done
 	mkdir -p $Z/medium $Z/system $Z/save
+	set -- $(stty size < /dev/console 2>/dev/null)
+	high=${1:-25} wide=${2:-80}; [ "$wide" -ge 40 ] || { high=25; wide=80; }
 	for m in loop squashfs overlay isofs vfat nls_cp437 nls_iso8859-1 nls_utf8 ext4 usb-storage uas sd_mod sr_mod; do modprobe -q $m; done
 
 	i=0
@@ -126,6 +289,7 @@ mountroot() {
 	disk=$(disk_of "${stick##*/}")
 	echo "$disk" > $Z/disk
 	lock_other_disks
+	say "The disks inside this PC are locked."
 
 	mount -t squashfs -o ro,loop,threads=multi $Z/medium/ziggurat/system.squashfs $Z/system 2>/dev/null ||
 		mount -t squashfs -o ro,loop $Z/medium/ziggurat/system.squashfs $Z/system ||
@@ -140,6 +304,11 @@ mountroot() {
 		*) save_in_file && saved=1 ;;
 		esac
 	fi
+	if [ "$saved" ]; then
+		if [ -e $Z/save/save.locked ]; then unlock || saved=
+		elif [ -e $Z/save/protect-next ]; then protect; fi
+	fi
+	[ "$saved" ] && repairs
 	if [ -z "$saved" ]; then
 		mount -t tmpfs -o mode=755,size=60% tmpfs $Z/save
 		echo "$why" > $Z/nosave
@@ -147,4 +316,7 @@ mountroot() {
 	mkdir -p $Z/save/changes $Z/save/work
 	mount -t overlay -o lowerdir=$Z/system,upperdir=$Z/save/changes,workdir=$Z/save/work overlay "${rootmnt}" ||
 		fail "The files on the stick could not be opened."
+	if [ -e $Z/nosave ]; then say "Nothing is saved this time."; elif [ -e $Z/locked ]; then say "Your protected files are open."; else say "Your files are here."; fi
+	say "Opening the gates ..."
+	drawn
 }

@@ -1,0 +1,7 @@
+name: twice
+title: Twice
+version: 1.0
+kind: game
+icon: more
+run: twice.zs
+about: Push the tablets together until one says 2048.

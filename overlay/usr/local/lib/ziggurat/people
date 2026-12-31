@@ -1,0 +1,28 @@
+#!/bin/bash
+# User accounts (runs as root). Passwords come in through standard input, never on the command line.
+#   people add|add-admin NAME    people password NAME    people remove NAME    people login auto|ask    people list
+set -e
+name=$2
+good() { [[ $name =~ ^[a-z][a-z0-9_-]{0,30}$ ]] || { echo "bad name"; exit 1; }; }
+set_password() { local pw; IFS= read -r pw || true; if [ "$pw" ]; then printf '%s:%s\n' "$name" "$pw" | chpasswd; else passwd -d "$name" >/dev/null; fi; }
+case $1 in
+add|add-admin)
+    good; getent passwd "$name" >/dev/null && { echo "that name is taken"; exit 1; }
+    g=audio,video,input,render,plugdev; [ "$1" = add-admin ] && g=$g,sudo,adm
+    useradd -m -s /bin/bash -G $g "$name"
+    chmod 750 "/home/$name"
+    [ "$1" = add-admin ] && echo "$name ALL=(ALL:ALL) NOPASSWD: ALL" > "/etc/sudoers.d/zig-$name" && chmod 440 "/etc/sudoers.d/zig-$name"
+    set_password ;;
+password) good; getent passwd "$name" >/dev/null; set_password ;;
+remove)
+    good; [ "$name" != "$SUDO_USER" ]; id=$(id -u "$name"); [ "$id" -ge 1000 ]
+    pkill -KILL -u "$name" || true; sleep 0.3
+    userdel -r "$name" 2>/dev/null; rm -f "/etc/sudoers.d/zig-$name" ;;
+login)
+    who=${SUDO_USER:-user}
+    {   printf '[terminal]\nvt = 1\n\n[general]\nrunfile = "/run/greetd.run"\n\n[default_session]\ncommand = "/usr/local/lib/ziggurat/greeter"\nuser = "_greetd"\n'
+        [ "$2" = ask ] || printf '\n[initial_session]\ncommand = "/usr/local/bin/ziggurat-start"\nuser = "%s"\n' "$who"
+    } > /etc/greetd/config.toml ;;
+list) awk -F: '$3 >= 1000 && $3 < 60000 { print $1 }' /etc/passwd ;;
+*) sed -n 2,3p "$0"; exit 2 ;;
+esac

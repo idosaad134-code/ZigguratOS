@@ -1,0 +1,10 @@
+# Every program of the market and every example starts, gets some keys and clicks, and must not stop with a mistake.
+mkdir -p $R/m; cp /src/market/src/*/files/*.zs /src/overlay/usr/local/share/ziggurat/zs/examples/*.zs $R/m/; chmod -R a+rX $R/m
+for f in $R/m/*.zs; do
+    n=${f##*/}; t=$(sed -n 's/.*WINDOW([^"]*"\([^"]*\)".*/\1/p' $f | head -1); [ "$t" ] || continue
+    go timeout 30 zs /m/$n; for i in $(seq 40); do [ "$(win "$t")" ] && break; sleep 0.1; done; sleep 0.8; wshot market-${n%.zs} "$t"
+    key space Left Right Up Down; key r Return a s; where "$t"
+    for p in "50 50" "88 42" "10 75" "30 30"; do set -- $p; click $((X + WIDTH * $1 / 100)) $((Y + HEIGHT * $2 / 100)) 1 0.3; done; key g space
+    sleep 0.5; [ "$(win "$t")" ] || echo "ERROR: $n has closed by itself"
+    xdotool windowkill $(win "$t") 2>/dev/null; sleep 0.3
+done

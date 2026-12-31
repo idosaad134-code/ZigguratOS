@@ -1,0 +1,40 @@
+name: It works / doesn't work on my PC
+description: Tell us how ZigguratOS runs on your computer. Good news is just as useful as bad news.
+title: "Hardware: "
+labels: ["hardware"]
+body:
+  - type: input
+    id: pc
+    attributes: { label: Which PC?, placeholder: "ThinkPad T480, or: MSI B650 with Ryzen 5 and RTX 3060" }
+    validations: { required: true }
+  - type: dropdown
+    id: result
+    attributes:
+      label: How does it go?
+      options: [Everything works, It starts but something is missing, The desktop doesn't start, It doesn't start at all]
+    validations: { required: true }
+  - type: checkboxes
+    id: works
+    attributes:
+      label: What works?
+      options:
+        - label: Starts with Secure Boot on
+        - label: Graphics (right resolution, no flicker)
+        - label: WiFi
+        - label: Network cable
+        - label: Sound
+        - label: Touchpad
+        - label: Brightness and volume keys
+        - label: Battery
+        - label: Sleep and wake up
+  - type: input
+    id: version
+    attributes: { label: Version, placeholder: "2.0" }
+  - type: textarea
+    id: more
+    attributes: { label: What doesn't work? }
+  - type: textarea
+    id: report
+    attributes:
+      label: Hardware.txt or Report.txt
+      description: Choose "Test this PC" in the first menu, or type `report` in Ziggurat Shell. The file is in your Home folder. It has no names, WiFi names or addresses in it. Drag it in here.

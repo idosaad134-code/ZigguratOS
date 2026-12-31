@@ -1,0 +1,10 @@
+# needs fakes
+# The top bar with everything it can show: a long network name and a battery, then without the battery. Nothing may overlap.
+mkdir -p $R/tmp/fakenet; echo very-long-network-name-from-far-away > $R/tmp/fakenet/on; chown -R 1000:1000 $R/tmp/fakenet
+mount -t tmpfs tmpfs $R/sys/class/power_supply; mkdir $R/sys/class/power_supply/{ADP1,CMB0,mouse}
+echo Mains > $R/sys/class/power_supply/ADP1/type
+for x in type:Battery capacity:64 status:Discharging; do echo ${x#*:} > $R/sys/class/power_supply/CMB0/${x%:*}; done
+for x in type:Battery scope:Device capacity:3 status:Discharging; do echo ${x#*:} > $R/sys/class/power_supply/mouse/${x%:*}; done
+W=${SIZE%x*}; sleep 4; import -window root -crop ${W}x26+0+0 +repage $SHOTS/bar-$W-a.png
+echo Cafe > $R/tmp/fakenet/on; sleep 4; import -window root -crop ${W}x26+0+0 +repage $SHOTS/bar-$W-b.png
+umount $R/sys/class/power_supply; echo HomeNet > $R/tmp/fakenet/on; sleep 4; import -window root -crop ${W}x26+0+0 +repage $SHOTS/bar-$W-c.png

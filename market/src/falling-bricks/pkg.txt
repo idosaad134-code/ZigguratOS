@@ -1,0 +1,7 @@
+name: falling-bricks
+title: Falling Bricks
+version: 1.0
+kind: game
+icon: game
+run: bricks.zs
+about: Turn the falling bricks and fill whole rows.

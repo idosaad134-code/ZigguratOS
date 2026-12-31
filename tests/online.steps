@@ -1,2 +1,0 @@
-# needs fakes
-sleep 9; echo "online, after 14 s: $(xdotool search --name "^WiFi$" | wc -l) WiFi windows"

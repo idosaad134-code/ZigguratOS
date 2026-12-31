@@ -1,0 +1,134 @@
+name: libreoffice
+title: LibreOffice
+version: ubuntu
+kind: big
+icon: nisaba
+about: Letters, tables and slides. Opens Word and Excel files.
+apt: libreoffice-writer libreoffice-calc libreoffice-impress libreoffice-gtk3
+size: 300 MB
+
+name: gimp
+title: GIMP
+version: ubuntu
+kind: big
+icon: pigment
+about: Edit photos and paint with millions of colours.
+apt: gimp
+size: 120 MB
+
+name: inkscape
+title: Inkscape
+version: ubuntu
+kind: big
+icon: pigment
+about: Draw logos and posters with lines and shapes.
+apt: inkscape
+size: 130 MB
+
+name: audacity
+title: Audacity
+version: ubuntu
+kind: big
+icon: audio
+about: Record and cut sound.
+apt: audacity
+size: 40 MB
+
+name: vlc
+title: VLC
+version: ubuntu
+kind: big
+icon: video
+about: Plays nearly every video and DVD.
+apt: vlc
+size: 60 MB
+
+name: evolution
+title: Evolution
+version: ubuntu
+kind: big
+icon: web
+about: Email and calendar in a window of its own.
+apt: evolution
+size: 80 MB
+
+name: transmission
+title: Transmission
+version: ubuntu
+kind: big
+icon: caravan
+about: Downloads torrents, like free Linux systems.
+apt: transmission-gtk
+size: 5 MB
+
+name: keepassxc
+title: KeePassXC
+version: ubuntu
+kind: tool
+icon: lock
+about: Keeps all your passwords safe behind one.
+apt: keepassxc
+size: 30 MB
+
+name: dosbox
+title: DOSBox
+version: ubuntu
+kind: big
+icon: shell
+about: Runs the games and programs of old PCs.
+apt: dosbox
+size: 5 MB
+
+name: scummvm
+title: ScummVM
+version: ubuntu
+kind: big
+icon: game
+about: Plays classic adventure games.
+apt: scummvm
+size: 90 MB
+
+name: supertux
+title: SuperTux
+version: ubuntu
+kind: big
+icon: game
+about: Jump and run with a penguin.
+apt: supertux
+size: 200 MB
+
+name: htop
+title: htop
+version: ubuntu
+kind: tool
+icon: watchtower
+about: Watch the PC work, in the Shell.
+apt: htop
+size: 1 MB
+
+name: git
+title: Git
+version: ubuntu
+kind: tool
+icon: studio
+about: Keeps every version of your programs.
+apt: git
+size: 10 MB
+
+name: gcc
+title: C compiler
+version: ubuntu
+kind: tool
+icon: studio
+about: Write programs in C, like the ones in ZigguratOS.
+apt: gcc make libc6-dev libx11-dev
+size: 200 MB
+
+name: python
+title: Python
+version: ubuntu
+kind: tool
+icon: studio
+about: Another easy language to program in.
+apt: python3 idle
+size: 40 MB

@@ -7,7 +7,13 @@ from PIL import Image, ImageDraw, ImageFont
 
 here = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(here, '..', 'art'))
+sys.path.insert(0, os.path.join(here, '..', 'theme'))
 from pixelkit import ICONS
+from icons2 import ICONS2
+import uruk
+from palettes import THEMES
+
+ICONS = {**ICONS, **ICONS2}
 
 ttf = '/usr/share/fonts/pc/Px_IBM_CGA.ttf'
 font = ImageFont.truetype(ttf, 8)
@@ -18,17 +24,8 @@ for cp in cps:
     ImageDraw.Draw(im).text((0, 0), chr(cp), font=font, fill=1)
     glyphs[cp] = [sum(0x80 >> x for x in range(8) if im.getpixel((x, y))) for y in range(8)]
 
-# Hebrew letters are not in this font, so here is a hand-drawn set.
-HEBREW = {
-    'א': '46662c3834664600', 'ב': '7e06060606067f00', 'ג': '3c0c0c0c1c366600', 'ד': '7f06060606060600',
-    'ה': '7e06066666666600', 'ו': '3818181818181800', 'ז': '3e08181818181800', 'ח': '7e66666666666600',
-    'ט': '6e76666666663c00', 'י': '3818100000000000', 'ך': '7e06060606060606', 'כ': '7c06060606067c00',
-    'ל': '60607e06060c1800', 'ם': '7e66666666667e00', 'מ': '5e7666666666 6e00'.replace(' ', ''), 'ן': '3818181818181818',
-    'נ': '3c0c0c0c0c0c7c00', 'ס': '7e66666666663c00', 'ע': '66666666361c7800', 'ף': '7e66667606060606',
-    'פ': '7e66667606067e00', 'ץ': '6666663c30303030', 'צ': '6666361c0c067e00', 'ק': '7e06066666646060',
-    'ר': '7c06060606060600', 'ש': '6b6b6b6b6b6b7f00', 'ת': '7e36363636367600',
-}
-for ch, h in HEBREW.items():
+# Hebrew letters are not in this font, so they come from our own.
+for ch, h in uruk.HEBREW.items():
     glyphs.setdefault(ord(ch), list(bytes.fromhex(h)))
 
 with open(os.path.join(here, 'font.h'), 'w') as f:
@@ -36,12 +33,19 @@ with open(os.path.join(here, 'font.h'), 'w') as f:
     for cp in sorted(glyphs):
         f.write('{0x%04X,{%s}},\n' % (cp, ','.join('0x%02X' % b for b in glyphs[cp])))
     f.write('};\nenum { ZFONT_N = %d };\n' % len(glyphs))
+    own = uruk.glyphs()
+    f.write('static const uint8_t zuruk[94][8] = {\n' + ''.join('{%s},\n' % ','.join('0x%02X' % b for b in own[c]) for c in range(33, 127)) + '};\n')
 with open(os.path.join(here, 'icons.h'), 'w') as f:
     f.write('/* made by mkfont.py */\nstatic const struct { const char *name; const char *rows[16]; } zicons[] = {\n')
     for name, rows in ICONS.items():
         assert len(rows) == 16 and all(len(r) == 16 for r in rows), name
         f.write('{"%s",{%s}},\n' % (name, ','.join('"%s"' % r for r in rows)))
     f.write('{0,{0}}\n};\n')
+with open(os.path.join(here, 'themes.h'), 'w') as f:
+    f.write('/* made by mkfont.py */\nstatic const struct { const char *name, *title, *about; uint32_t ui[16], pic[16], hi[2]; } zthemes[] = {\n')
+    for name, t in THEMES.items():
+        f.write('{"%s","%s","%s",{%s},{%s},{%s}},\n' % (name, t['title'], t['about'], *(','.join('0x' + h for h in t[k]) for k in ('ui', 'pic', 'hi'))))
+    f.write('};\nenum { ZTHEMES = %d };\n' % len(THEMES))
 print(len(glyphs), 'glyphs;', [hex(c) for c in cps if c > 0x24ff and c < 0x25a0][:3], 'box drawing' if 0x2554 in glyphs else 'NO BOX')
 missing = [c for c in '╔═╗║╚╝░▒▓█▄▀►◄▲▼♪♫♥•←→√π²' if ord(c) not in glyphs]
 print('missing:', missing)

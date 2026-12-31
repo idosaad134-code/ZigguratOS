@@ -1,0 +1,12 @@
+# Shared by the text screens (test-menu, recovery-menu). Blue ink on white paper, like the desktop.
+r=$'\e[0;31m' g=$'\e[0;32m' y=$'\e[0;33m' b=$'\e[0;34m' p=$'\e[0;35m' d=$'\e[0;90m' n=$'\e[0m' inv=$'\e[0;37;44m'
+cols=$(tput cols 2>/dev/null || echo 80); [ "$cols" -gt 100 ] && wide=100 || wide=$cols
+line() { local s; printf -v s '%*s' "$wide" ''; printf '%s%s%s\n' "$p" "${s// /═}" "$b"; }
+title() { printf '\e[2J\e[H%s' "$b"; line; printf '  %s▄█%s▐▌%s█▄  %s%s%s\n' "$y" $'\e[0;37m' "$y" "$r" "$1" "$b"; line; echo; }
+key() { local k; IFS= read -rsn1 k; [ "$k" = $'\e' ] && { read -rsn4 -t 0.05 _; k=esc; }; REPLY=$k; }
+desktop() {
+    mkdir -p /run/systemd/system/greetd.service.d
+    printf '[Unit]\nConditionKernelCommandLine=\n' > /run/systemd/system/greetd.service.d/zz.conf
+    printf '\e[2J\e[H\n  %sOpening the gates ...%s\n' "$p" "$b"
+    systemctl daemon-reload; systemctl start --no-block greetd; exit 0
+}

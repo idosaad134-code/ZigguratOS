@@ -1,0 +1,11 @@
+mkdir -p $R/srv; cp -r /src/market $R/srv/; G=/srv/market/src; i=0
+one() { go zs $G/$1; sleep 1.3; }
+one royal-game-of-ur/files/ur.zs; at "Royal Game" 280 130 1 1.5; wshot g1 "Royal Game"; key Escape
+one falling-bricks/files/bricks.zs; key Left Left Up space Right space Right Right Right space; sleep .5; wshot g2 "Falling"; key Escape
+one minefield/files/mines.zs; at Minefield 200 180; sleep .6; at Minefield 60 60 3; wshot g3 Minefield; key Escape
+one twice/files/twice.zs; for q in 1 2 3 4 5 6 7 8; do key Left Down Left Down Right; done; sleep .3; wshot g4 Twice; key Escape
+one labyrinth/files/maze.zs; xdotool keydown Right; sleep .6; xdotool keyup Right; wshot g5 Labyrinth; key Escape
+one life/files/life.zs; sleep 1.5; wshot g6 "Game of Life"; key Escape
+one lyre-keys/files/keys.zs; key a d g k; wshot g7 "Lyre Keys"; key Escape
+one tablets/files/todo.zs; at "To-do" 40 12; sleep .5; type_ "Feed the cat"; key Return; sleep .5; wshot g8 "To-do"; key Escape
+one fractal/files/fractal.zs; sleep 3; wshot g9 Mandelbrot; key Escape

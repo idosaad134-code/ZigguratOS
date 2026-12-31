@@ -1,0 +1,31 @@
+#!/bin/bash
+# "Test this PC" from the first menu: looks at every part before the desktop starts.
+. /usr/local/lib/ziggurat/frame
+dmesg -n 1
+declare -A name=([pc]=PC [cpu]=Processor [memory]=Memory [graphics]=Graphics [screen]=Screen [sound]=Sound [wifi]=WiFi [cable]=Network [bluetooth]=Bluetooth [camera]=Camera [battery]=Battery [disk]=Disk [start]="Starts by" [heat]=Heat)
+row() {     # row ok|bad|none|off "what" "text"
+    local m c; case $1 in ok) m=' OK ' c=$g ;; bad) m=' !! ' c=$r ;; off) m='idle' c=$d ;; *) m=' -- ' c=$d ;; esac
+    printf '  %s[%s]%s %s%-11s%s %s\n' "$c" "$m" "$b" "$p" "$2" "$b" "${3:0:$((wide - 24))}"; [ "$1" = bad ] && bad=$((bad + 1)); sleep 0.05
+}
+while :; do
+    bad=0; title "TEST THIS PC"
+    udevadm settle --timeout=10
+    timeout 8 nm-online -q -s                   # so that the network has had its chance
+    for _ in {1..15}; do [ -e /sys/class/sound/card0 ] && break; sleep 0.2; done
+    all=$(/usr/local/lib/ziggurat/hardware)
+    while IFS='|' read -r kind what drv state; do row "$state" "${name[$kind]:-$kind}" "$what${drv:+, $drv}"; done <<< "$all"
+    echo
+    printf '  %s[ .. ]%s %sMemory%s      trying it out' "$d" "$b" "$p" "$b"
+    if out=$(zigui ram 2>&1); then printf '\r'; row ok "Memory" "$out                    "; else printf '\r'; row bad "Memory" "$out"; fi
+    disk=$(cat /run/ziggurat/disk 2>/dev/null)
+    if [ -b "/dev/$disk" ]; then
+        t=$(date +%s%N); dd if="/dev/$disk" of=/dev/null bs=4M count=40 skip=20 iflag=direct 2>/dev/null; t=$((($(date +%s%N) - t) / 1000000 + 1)); s="$((160 * 1000 / t)) MB per second"
+        row ok "USB stick" "reads ${s:-?}"
+    fi
+    [ -e /run/ziggurat/nosave ] && row none "Saving" "nothing is saved: $(cat /run/ziggurat/nosave)" || row ok "Saving" "$(df -h --output=avail /run/ziggurat/save | tail -1 | tr -d ' ') free for your files"
+    { echo "ZigguratOS $(sed -n 's/^PRETTY_NAME="ZigguratOS \(.*\)"/\1/p' /etc/os-release), tested $(date '+%F %R')"; echo; echo "$all" | tr '|' '\t'; echo "stick	${s:-?}"; echo "kernel	$(uname -r)"; echo; lspci -nn | cut -c9-; } > /home/user/Hardware.txt 2>/dev/null
+    chown user:user /home/user/Hardware.txt 2>/dev/null
+    echo; if [ $bad = 0 ]; then printf '  %sEverything that was found works.%s\n' "$g" "$b"; else printf '  %s%d thing(s) need help.%s You can report them, the list is saved as Hardware.txt in your Home folder.\n' "$r" "$bad" "$b"; fi
+    printf '\n  %s Enter %s start the desktop   %s T %s test again   %s R %s restart   %s O %s turn off\n' "$inv" "$b" "$inv" "$b" "$inv" "$b" "$inv" "$b"
+    while key; do case $REPLY in '') desktop ;; t|T) break ;; r|R) systemctl reboot; exit ;; o|O) systemctl poweroff; exit ;; esac; done
+done

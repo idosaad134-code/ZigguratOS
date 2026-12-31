@@ -1,4 +1,4 @@
-go web; sleep 7
+go web; sleep 7; import -window root -crop 1300x120+0+30 +repage $SHOTS/k0-top.png
 where 'Mozilla Firefox'
 click $((X+WIDTH-40)) $((Y+54)) 1 1.8; shot k1-menu; key Escape; sleep 0.3
 click $((X+500)) $((Y+700)) 3 1.2; shot k2-right; key Escape; sleep 0.3

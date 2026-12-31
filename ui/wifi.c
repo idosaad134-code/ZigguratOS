@@ -80,8 +80,9 @@ static void take_lists(void) {
     }
 }
 
+/* 0: search if the last time was a while ago, 1: search now, 2: only what the system knows already, which is there at once */
 static void refresh(int rescan) {
-    const char *a[] = { "nmcli", "-t", "-f", "IN-USE,SIGNAL,SECURITY,SSID", "dev", "wifi", "list", "--rescan", rescan ? "yes" : "auto", NULL };
+    const char *a[] = { "nmcli", "-t", "-f", "IN-USE,SIGNAL,SECURITY,SSID", "dev", "wifi", "list", "--rescan", rescan == 2 ? "no" : rescan ? "yes" : "auto", NULL };
     const char *b[] = { "nmcli", "-t", "-f", "TYPE,NAME", "con", "show", NULL };
     const char *c[] = { "nmcli", "-t", "-f", "TYPE,STATE", "dev", NULL };
     if (jsaved.state == JOB_IDLE) job_start(&jsaved, b);
@@ -109,7 +110,7 @@ static void join(const Net *n, const char *pw) {
     }
 }
 
-static void ask(const Net *n, const char *why) {
+static void want_pass(const Net *n, const char *why) {
     mode = ASK;
     snprintf(target, sizeof target, "%s", n->ssid);
     pass[0] = 0;
@@ -124,7 +125,7 @@ static void choose(void) {
     if (n->used) say(GREEN, "You're already connected to this one.");
     else if (n->saved || !needs_pass(n)) join(n, NULL);
     else if (strstr(n->sec, "802.1X")) say(LRED, "This one needs a user name: click Advanced.");
-    else ask(n, NULL);
+    else want_pass(n, NULL);
 }
 
 static void finish_action(void) {
@@ -141,7 +142,7 @@ static void finish_action(void) {
             const char *del[] = { "nmcli", "con", "delete", "id", target, NULL };
             char junk[256];
             run_wait(del, junk, sizeof junk);
-            ask(n, "Wrong password. Try again.");
+            want_pass(n, "Wrong password. Try again.");
         } else if (strstr(o, "No network with SSID")) say(LRED, "That network is out of reach now.");
         else if (strstr(o, "imeout")) say(LRED, "The network didn't answer. Move closer and try again.");
         else if (strstr(o, "No Wi-Fi device")) say(LRED, "No WiFi card found in this PC.");
@@ -158,11 +159,13 @@ int wifi_main(int argc, char **argv) {
     Win *v = z_open("wifi", "WiFi", -1, -1, W, H, Z_FIXED);
     z_icon(v, "wifi");
     XMapWindow(zd, v->id);
-    refresh(1);
+    refresh(2);
+    int first = 1;
     long last = z_ms(), clicked = 0;
     Ev e = { .type = EV_TICK };
     for (;;) {
         take_lists();
+        if (first && jlist.state == JOB_IDLE) { first = 0; refresh(1); last = z_ms(); }
         finish_action();
         int again = 0;
         ui = mode == LIST ? &e : NULL;
@@ -186,13 +189,13 @@ int wifi_main(int argc, char **argv) {
                 clicked = z_ms();
                 sel = k;
             }
-            if (k == sel) rect(6, y, W - 12, RH, YELLOW);
+            if (k == sel) rect(6, y, W - 12, RH, HBG);
             int lit = n->sig >= 75 ? 4 : n->sig >= 50 ? 3 : n->sig >= 25 ? 2 : 1;
             int col = n->used ? GREEN : lit > 2 ? BLUE : lit == 2 ? CYAN : LRED;
-            for (int q = 0; q < 4; q++) rect(12 + q * 6, y + 9 - q * 2, 5, 2 + q * 2, q < lit ? col : LGRAY);
-            textn(44, y + 3, n->ssid, 25, n->used ? GREEN : BLUE, CLEAR);
+            for (int q = 0; q < 4; q++) rect(12 + q * 6, y + 9 - q * 2, 5, 2 + q * 2, q < lit ? (k == sel ? HFG : col) : LGRAY);
+            textn(44, y + 3, n->ssid, 25, k == sel ? HFG : n->used ? GREEN : BLUE, CLEAR);
             const char *t = n->used ? "connected" : n->saved ? "saved" : needs_pass(n) ? "password" : "open";
-            text(W - 14 - ulen(t) * 8, y + 3, t, n->used ? GREEN : n->saved ? PURPLE : needs_pass(n) ? DGRAY : CYAN, CLEAR);
+            text(W - 14 - ulen(t) * 8, y + 3, t, k == sel ? HFG : n->used ? GREEN : n->saved ? PURPLE : needs_pass(n) ? DGRAY : CYAN, CLEAR);
         }
         int y = LY + ROWS * RH + 10, x = 6, busy = jact.state != JOB_IDLE, on = sel < nnets && nets[sel].used;
         if (on) {

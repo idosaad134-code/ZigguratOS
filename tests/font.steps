@@ -1,0 +1,2 @@
+go zigui conf set font uruk; sleep 1; go zigui conf set theme clay; sleep 1.5
+go zigui nisaba /home/user/Notes.txt; sleep 1; go terminal; sleep 1.5; type_ "echo The quick brown fox jumps over the lazy dog 0123456789"; key Return; type_ "ziggurat-help"; key Return; sleep .8; go zigui control; sleep 1.5; go zigui calc; sleep 1; shot n1

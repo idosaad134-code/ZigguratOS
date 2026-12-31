@@ -1,0 +1,7 @@
+name: fractal
+title: Mandelbrot
+version: 1.0
+kind: app
+icon: seer
+run: fractal.zs
+about: Fly into the most famous fractal. Click to go closer.

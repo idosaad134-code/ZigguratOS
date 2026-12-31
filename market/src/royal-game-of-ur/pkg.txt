@@ -1,0 +1,7 @@
+name: royal-game-of-ur
+title: Royal Game of Ur
+version: 1.0
+kind: game
+icon: game
+run: ur.zs
+about: The oldest board game with known rules, against the PC.

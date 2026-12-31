@@ -1,0 +1,53 @@
+#!/bin/bash
+# "Recovery" from the first menu: for when something doesn't work any more.
+. /usr/local/lib/ziggurat/frame
+dmesg -n 1
+S=/run/ziggurat/save
+saved() { [ ! -e /run/ziggurat/nosave ] || { printf '\n  %sNothing is saved this time (%s), so there is nothing to repair.%s\n' "$r" "$(cat /run/ziggurat/nosave)" "$b"; wait_key; return 1; }; }
+wait_key() { printf '\n  Press any key.'; key; }
+sure() { printf '\n  %s%s%s  Y: yes   any other key: no ' "$r" "$1" "$b"; key; echo; [[ $REPLY = [yY] ]]; }
+reboot_now() { sync; systemctl reboot; sleep 60; }
+pick_stick() {      # lets people choose a plugged-in USB disk; leaves its folder in $stick
+    local l i=0; stick=; sticks=()
+    udevadm settle
+    while IFS= read -r l; do sticks+=("$l"); done < <(findmnt -rno TARGET | grep '/USB/' | sed 's/\\x20/ /g')
+    [ ${#sticks[@]} = 0 ] && { printf '\n  %sPlug another USB stick in, wait five seconds and try again.%s\n' "$r" "$b"; wait_key; return 1; }
+    echo; for l in "${sticks[@]}"; do i=$((i + 1)); printf '  %s%d%s  %s\n' "$r" $i "$b" "${l##*/USB/}"; done
+    printf '\n  Which one? '; key; echo; [[ $REPLY =~ ^[1-9]$ ]] && stick=${sticks[REPLY - 1]}; [ "$stick" ]
+}
+while :; do
+    title "RECOVERY"
+    cat <<M
+  ${r}1${b}  Start the desktop
+  ${r}2${b}  Start with fresh settings        ${d}your files stay$b
+  ${r}3${b}  Put the original system back     ${d}without added programs, files stay$b
+  ${r}4${b}  Check and repair the USB stick
+  ${r}5${b}  Copy my files to another USB stick
+  ${r}6${b}  Put a backup back                ${d}one that was made with Ark$b
+  ${r}7${b}  Test this PC
+  ${r}8${b}  Connect to WiFi
+  ${r}9${b}  Command line                     ${d}for people who know what they do$b
+
+  ${r}R${b}  Restart      ${r}O${b}  Turn off
+M
+    printf '\n  Your choice: '; key; echo
+    case $REPLY in
+    1) desktop ;;
+    2)  saved && sure "Move all settings away and start fresh?" && {
+            o=/home/user/Old-settings-$(date +%F-%H%M); mkdir -p "$o"
+            for x in .config .mozilla .themes .local/share/ziggurat; do [ -e "/home/user/$x" ] && mkdir -p "$o/$(dirname $x)" && mv "/home/user/$x" "$o/$x"; done
+            cp -a /etc/skel/. /home/user/ 2>/dev/null; chown -R --from=root user:user /home/user; chown user:user /home/user "$o"; chmod 750 /home/user
+            printf '\n  %sDone.%s The old settings are in the folder %s.\n' "$g" "$b" "${o##*/}"; wait_key; } ;;
+    3)  saved && sure "Undo all changes to the system? The PC restarts." && { touch $S/reset-next; reboot_now; } ;;
+    4)  saved && { [ -e $S/repair-report ] && { printf '\n  The last check said:\n%s' "$d"; tail -5 $S/repair-report | sed 's/^/    /'; printf '%s' "$b"; }; sure "Check it now? The PC restarts." && { touch $S/repair-next; reboot_now; }; } ;;
+    5)  pick_stick && { t="$stick/My files $(date +%F)"; mkdir -p "$t"; echo; for x in Desktop Documents Downloads Music Pictures Videos; do [ -d "/home/user/$x" ] && { printf '  %s ...\n' "$x"; cp -r "/home/user/$x" "$t/"; }; done; cp /home/user/*.* "$t/" 2>/dev/null; sync; printf '\n  %sCopied to %s.%s\n' "$g" "${t##*/USB/}" "$b"; wait_key; } ;;
+    6)  saved && pick_stick && { mapfile -t arks < <(find "$stick" -maxdepth 2 -name 'Ark-*.tar.zst' | sort -r | head -9)
+            if [ ${#arks[@]} = 0 ]; then printf '\n  %sThere is no Ark on that stick.%s\n' "$r" "$b"; wait_key; else i=0; echo; for a in "${arks[@]}"; do i=$((i + 1)); printf '  %s%d%s  %s\n' "$r" $i "$b" "$(basename "$a" .tar.zst)"; done; printf '\n  Which one? '; key; echo
+                [[ $REPLY =~ ^[1-9]$ ]] && [ "${arks[REPLY - 1]}" ] && { runuser -u user -- env HOME=/home/user ark restore "${arks[REPLY - 1]}" && printf '\n  %sEverything is back.%s\n' "$g" "$b"; wait_key; }; fi; } ;;
+    7) exec /usr/local/lib/ziggurat/test-menu ;;
+    8) systemctl start NetworkManager; nmtui connect ;;
+    9) printf '\n  Type %sexit%s to come back.\n\n' "$r" "$b"; (cd /root && bash) ;;
+    r|R) systemctl reboot; exit ;;
+    o|O) systemctl poweroff; exit ;;
+    esac
+done

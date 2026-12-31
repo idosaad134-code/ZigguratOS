@@ -1,0 +1,40 @@
+#!/bin/bash
+# Ark: keeps a copy of your files somewhere safe.   (The window for it: zigui ark)
+#   ark backup FOLDER [all|files]     writes Ark-<date>.tar.zst there
+#   ark restore FILE [FOLDER]         puts everything back, or unpacks it into FOLDER
+#   ark show FILE                     what is inside
+#   ark auto FOLDER                   a backup without questions; keeps the newest three
+P=${XDG_RUNTIME_DIR:-/tmp}/ark-progress
+say() { echo "$1 $2" > "$P"; echo "$2"; }
+skip=(--exclude='./USB' --exclude='./.cache' --exclude='./.local/share/Trash' --exclude='./.mozilla/firefox/*/cache2' --exclude='./.mozilla/firefox/*/startupCache' --exclude='*.saving')
+backup() {
+    local to=$1 what=${2:-all} f total parts=(.)
+    [ -d "$to" ] && [ -w "$to" ] || { say 100 "That folder can't be written."; return 1; }
+    [ "$what" = files ] && { parts=(); for x in Desktop Documents Downloads Music Pictures Videos; do [ -e "$HOME/$x" ] && parts+=("./$x"); done; }
+    cd "$HOME" || return 1
+    total=$(du -sk "${skip[@]}" "${parts[@]}" 2>/dev/null | awk '{ s += $1 } END { print s + 1 }')
+    [ "$(df -k --output=avail "$to" | tail -1)" -gt $((total * 6 / 10)) ] || { say 100 "There isn't enough space there: about $((total / 1024)) MB are needed."; return 1; }
+    f="$to/Ark-$(date +%Y-%m-%d-%H%M).tar.zst"
+    say 0 "Loading the ark ..."
+    # shellcheck disable=SC2016
+    tar -cf - "${skip[@]}" --one-file-system --warning=no-file-changed --warning=no-file-ignored --checkpoint=400 --checkpoint-action=exec='echo "$(($TAR_CHECKPOINT * 10 * 98 / '$total')) Loading the ark ..." > '"$P" "${parts[@]}" 2>/dev/null | zstd -q -3 -T0 -o "$f.part"
+    [ "${PIPESTATUS[1]}" = 0 ] || { rm -f "$f.part"; say 100 "Writing it didn't work. Is the stick full?"; return 1; }
+    say 98 "Checking it ..."
+    sync "$f.part"
+    if zstd -q -t "$f.part" && tar -tf "$f.part" --zstd >/dev/null 2>&1; then mv "$f.part" "$f"; say 100 "Done: ${f##*/}, $(du -h "$f" | cut -f1)B"
+    else rm -f "$f.part"; say 100 "The copy was not good, so it was thrown away. Try another stick."; return 1; fi
+}
+case $1 in
+backup) backup "$2" "$3" ;;
+auto)
+    backup "$2" all || exit 1
+    find "$2" -maxdepth 1 -name 'Ark-*.tar.zst' | sort -r | tail -n +4 | while IFS= read -r x; do rm -f "$x"; done
+    zigui say Ark "Your files are safe on ${2##*/}." ark ;;
+restore)
+    [ -r "$2" ] || { say 100 "That file can't be read."; exit 1; }
+    to=${3:-$HOME}; mkdir -p "$to"; total=$(($(tar -tvf "$2" --zstd 2>/dev/null | awk '{ s += $3 } END { print int(s / 1024) }') + 1))
+    say 0 "Unloading the ark ..."
+    if tar -xf "$2" --zstd -C "$to" --checkpoint=400 --checkpoint-action=exec='echo "$(($TAR_CHECKPOINT * 10 * 99 / '$total')) Unloading the ark ..." > '"$P" 2>/dev/null; then say 100 "Everything is back."; else say 100 "Some files could not be put back."; exit 1; fi ;;
+show) tar -tvf "$2" --zstd ;;
+*) sed -n '2,6s/^# \?//p' "$0"; exit 2 ;;
+esac

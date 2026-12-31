@@ -1,0 +1,7 @@
+name: lyre-keys
+title: Lyre Keys
+version: 1.0
+kind: app
+icon: lyre
+run: keys.zs
+about: Play music on your keyboard, record it and hear it again.

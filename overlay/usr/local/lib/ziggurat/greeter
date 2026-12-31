@@ -1,0 +1,20 @@
+#!/bin/bash
+# Shows the login screen: a small desktop with only "zigui login" in it. greetd runs this as its own user.
+export HOME=/run/greeter XAUTHORITY=/run/greeter/xauth
+if [ "$1" = inside ]; then
+    ziggurat-screen start >/dev/null
+    export XCURSOR_THEME=Ziggurat XCURSOR_SIZE=32
+    setxkbmap -layout "$(cat /etc/ziggurat-keyboards)" -option grp:alt_shift_toggle
+    xsetroot -cursor_name left_ptr
+    exec zigui login
+fi
+unset DISPLAY
+export GREETD_SOCK
+for way in "" "-config ziggurat-safe.conf" "-config ziggurat-basic.conf"; do
+    t=$SECONDS
+    # shellcheck disable=SC2086
+    startx /usr/local/lib/ziggurat/greeter inside -- vt1 -keeptty -nolisten tcp $way >/run/greeter/log 2>&1
+    [ $((SECONDS - t)) -ge 4 ] && exit 0
+done
+# no graphics at all: ask in plain text
+exec agreety --cmd /usr/local/bin/ziggurat-start

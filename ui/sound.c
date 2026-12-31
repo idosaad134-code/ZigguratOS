@@ -89,9 +89,9 @@ int sound_main(int argc, char **argv) {
                 Dev *d = &dev[i];
                 if (d->sink != kind) continue;
                 int on = !strcmp(d->id, def[kind ? 0 : 1]), hot = over(4, y - 2, W - 8, 11);
-                if (on) rect(4, y - 2, W - 8, 11, YELLOW);
-                text(8, y, on ? "►" : " ", RED, CLEAR);
-                textn(20, y, d->name, (W - 28) / 8, hot ? RED : on ? BLUE : DGRAY, CLEAR);
+                if (on) rect(4, y - 2, W - 8, 11, HBG);
+                text(8, y, on ? "►" : " ", HFG, CLEAR);
+                textn(20, y, d->name, (W - 28) / 8, on ? HFG : hot ? RED : DGRAY, CLEAR);
                 if (hit(4, y - 2, W - 8, 11) && y < H - 24 && jset.state == JOB_IDLE) {
                     const char *a[] = { "pactl", kind ? "set-default-sink" : "set-default-source", d->id, NULL };
                     strcpy(def[kind ? 0 : 1], d->id);
@@ -121,7 +121,7 @@ int sound_main(int argc, char **argv) {
         }
         rect(0, H - 21, W, 21, WHITE);
         rect(0, H - 21, W, 1, BLUE);
-        if (button(8, H - 17, "Play a test sound", WHITE, GREEN)) launch("paplay /usr/local/share/ziggurat/test.wav");
+        if (button(8, H - 17, "Play a test sound", WHITE, GREEN)) launch("zsound test");
         text(W - 8 - 20 * 8, H - 14, "Click a name to use", DGRAY, CLEAR);
         ui = NULL;
         z_present(v);

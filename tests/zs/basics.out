@@ -1,0 +1,30 @@
+3.5 4 3 1 2 1024 -4 0.5 255 1000.0 1.5
+7 9 5 1 1 0 1 1 1
+2 7 16 64 -1 5 yes
+3 3.0 121
+14
+1.5
+2.57 3 -2 2 4 1 9 -1 10
+3.14 ab   | 007 1.0
+8 Z t ZIGGURAT ziggurat 3 ggu ZiGGurat 1 ZigguratZiggurat
+["a", "b", "", "c"] ["two", "words"] 1-x-2.5 hi! 1 1
+ש 4 לו █ 65 tab	q"uote\
+[3, 1, 2, 5, 4] 5 4 [1, 2, 3, 5] [5, 3, 2, 1] 11
+[99, 3, 2, 1, 7]
+99 ["in", 3, 2, 1, 7] 4
+{name: "Ur", age: 5026, list: [1, 2], king: "Shulgi"} Ur 5026 2 ["name", "age", "list", "king"] 1 0
+3
+Ur Uruk [0, 1, 2, 3, 4] [2, 5] [3, 2, 1] [0, 0, 0] [1, 2, 3] 1
+1 2 4 
+10 5 0 0 1 2 a b name age list 
+43
+11 3 3628800 610 NIL ["a", "bb", "ccc"] FUNC FLOAT LIST NIL
+[2] 2
+11
+15000
+caught: can't divide by zero
+caught: 5 is outside the list: it goes from 0 to 0
+caught: bad is INT, so it can't hold STR
+caught: my own
+43 2.5 55 3 ["a", "b", "c"] -7
+end

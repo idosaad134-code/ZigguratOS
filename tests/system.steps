@@ -1,0 +1,5 @@
+mkdir -p $R/srv; cp -r /src/market $R/srv/
+go zigui watch; sleep 3.5; wshot w1 Watchtower; at Watchtower 110 10; sleep 1.6; wshot w2 Watchtower; at Watchtower 172 10; sleep 1.2; wshot w3 Watchtower; at Watchtower 212 10; sleep 2; wshot w4 Watchtower; at Watchtower 270 10; sleep 1.6; wshot w5 Watchtower; key Escape
+go zigui enki; sleep 2; wshot w6 Enki; at Enki 100 10; sleep 2.4; wshot w7 Enki; key Escape
+go zigui control; sleep 1.6; wshot w8 Control; key Right; sleep .4; key Down; wshot w9 Control; key Return; sleep .5; shot w10; key Escape; key Right Right Right; sleep .8; wshot w11 Control; key Right; sleep .8; wshot w12 Control; key Escape
+go env ZPM_SITE=file:///srv/market zigui market; sleep 2.5; wshot w13 Market; at Market 470 38; sleep 3; wshot w14 Market; at Market 50 108; sleep .5; wshot w15 Market

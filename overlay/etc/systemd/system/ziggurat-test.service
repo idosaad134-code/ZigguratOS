@@ -1,0 +1,19 @@
+[Unit]
+Description=ZigguratOS hardware test
+ConditionKernelCommandLine=ziggurat.test
+After=systemd-udev-settle.service
+Conflicts=getty@tty1.service
+
+[Service]
+Type=simple
+ExecStart=/usr/local/lib/ziggurat/test-menu
+StandardInput=tty-force
+StandardOutput=tty
+StandardError=journal
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+Environment=TERM=linux LANG=C.UTF-8 HOME=/root
+
+[Install]
+WantedBy=multi-user.target graphical.target

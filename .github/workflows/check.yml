@@ -1,0 +1,37 @@
+# Everything that can be checked without starting a virtual PC.
+name: Checks
+on: [push, pull_request]
+permissions: { contents: read }
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    container: { image: "ubuntu:26.04", options: --privileged }
+    timeout-minutes: 15
+    env: { DEBIAN_FRONTEND: noninteractive }
+    steps:
+      - name: Tools
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends ca-certificates git gcc libc6-dev make pkg-config libx11-dev libxext-dev libxrandr-dev libxkbcommon-dev libxss-dev libxtst-dev libimlib2-dev \
+            libpam0g-dev libdbus-1-dev libfuse3-dev fuse3 zstd fonts-pc python3-pil python3-fonttools shellcheck procps >/dev/null
+      - uses: actions/checkout@v4
+      - name: The desktop compiles without a single warning
+        run: make -j4 -C ui OUT=/tmp/zigui CFLAGS="-O2 -Wall -Wextra -Werror"
+      - name: Ziggurat Script
+        run: bash tests/zs.sh /tmp/zigui
+      - name: Example programs and games have no mistakes
+        run: for f in overlay/usr/local/share/ziggurat/zs/examples/*.zs market/src/*/files/*.zs; do echo "$f"; /tmp/zigui zs --check "$f" || exit 1; done
+      - name: Examples and links in the documentation
+        run: python3 tests/docs.py /tmp/zigui
+      - name: Calculator
+        run: ZIGUI=/tmp/zigui bash tests/calc.sh
+      - name: The demo game can be finished
+        run: python3 tests/ur-levels.py overlay/usr/local/share/ziggurat/ur/demo.ur
+      - name: TabletFS
+        run: make -C fs OUT=/tmp/tabletfs CFLAGS="-O2 -Wall -Wextra -Werror" && bash tests/fs.sh /tmp/tabletfs
+      - name: Scripts
+        run: bash tests/scripts.sh
+      - name: The market's packages match their sources
+        run: |
+          git config --global --add safe.directory "$PWD"
+          bash market/build.sh && git diff --exit-code market/index.txt

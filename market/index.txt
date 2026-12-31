@@ -1,0 +1,227 @@
+release: 2.0
+note: Uruk: a new desktop, 15 apps, Ziggurat Script, Ur Maker and the Tablet Market.
+
+name: falling-bricks
+title: Falling Bricks
+version: 1.0
+kind: game
+icon: game
+about: Turn the falling bricks and fill whole rows.
+file: falling-bricks-1.0.zpk
+sha256: 02a8971efa30806103671c5a49ba53365541e97ffe40bf56dd25a60ff36cd907
+size: 2 KB
+
+name: fractal
+title: Mandelbrot
+version: 1.0
+kind: app
+icon: seer
+about: Fly into the most famous fractal. Click to go closer.
+file: fractal-1.0.zpk
+sha256: ae1b67417311c0747021227cf5023d79e1d205348abe0a3362f250858c0012b3
+size: 1 KB
+
+name: labyrinth
+title: Labyrinth
+version: 1.0
+kind: game
+icon: utu
+about: Find the way out with only a small lamp. Every maze is new.
+file: labyrinth-1.0.zpk
+sha256: 9c63d871b9a1351313cf6c80b27723ced2b101bdf8bc4d32cd166cf2d783fc3d
+size: 2 KB
+
+name: life
+title: Game of Life
+version: 1.0
+kind: app
+icon: logo
+about: Conway's cells: draw some and watch them live.
+file: life-1.0.zpk
+sha256: ee59255a93a93063a20173df19a53c693f368b1f3ae548631532f39d26452469
+size: 2 KB
+
+name: lyre-keys
+title: Lyre Keys
+version: 1.0
+kind: app
+icon: lyre
+about: Play music on your keyboard, record it and hear it again.
+file: lyre-keys-1.0.zpk
+sha256: 1302ea4b38fb5d428d6d8df4307edbdf410a35099005e784b4297aac38c121dc
+size: 2 KB
+
+name: minefield
+title: Minefield
+version: 1.0
+kind: game
+icon: fire
+about: Find all the mines without stepping on one.
+file: minefield-1.0.zpk
+sha256: 4c64930f8e74d35dab4ab65bdd445bc434ed4c43f114228a2fef8328200677b0
+size: 2 KB
+
+name: royal-game-of-ur
+title: Royal Game of Ur
+version: 1.0
+kind: game
+icon: game
+about: The oldest board game with known rules, against the PC.
+file: royal-game-of-ur-1.0.zpk
+sha256: 4d8532eb23b088a774980774e7e6971ea1cb56643d2d385e45362f39f5c0b17a
+size: 3 KB
+
+name: tablets
+title: To-do Tablets
+version: 1.0
+kind: app
+icon: nisaba
+about: A short list of what you have to do. Click to tick it off.
+file: tablets-1.0.zpk
+sha256: e0fb4126c2231a9ff4672d3dbe714de28f8e26f0bd29126450fd4a6c9e0b81f4
+size: 2 KB
+
+name: twice
+title: Twice
+version: 1.0
+kind: game
+icon: more
+about: Push the tablets together until one says 2048.
+file: twice-1.0.zpk
+sha256: 95e281921c8618ab3c7b2a0e423931063cde275b35a656e3ede4564b0691d330
+size: 2 KB
+
+name: libreoffice
+title: LibreOffice
+version: ubuntu
+kind: big
+icon: nisaba
+about: Letters, tables and slides. Opens Word and Excel files.
+apt: libreoffice-writer libreoffice-calc libreoffice-impress libreoffice-gtk3
+size: 300 MB
+
+name: gimp
+title: GIMP
+version: ubuntu
+kind: big
+icon: pigment
+about: Edit photos and paint with millions of colours.
+apt: gimp
+size: 120 MB
+
+name: inkscape
+title: Inkscape
+version: ubuntu
+kind: big
+icon: pigment
+about: Draw logos and posters with lines and shapes.
+apt: inkscape
+size: 130 MB
+
+name: audacity
+title: Audacity
+version: ubuntu
+kind: big
+icon: audio
+about: Record and cut sound.
+apt: audacity
+size: 40 MB
+
+name: vlc
+title: VLC
+version: ubuntu
+kind: big
+icon: video
+about: Plays nearly every video and DVD.
+apt: vlc
+size: 60 MB
+
+name: evolution
+title: Evolution
+version: ubuntu
+kind: big
+icon: web
+about: Email and calendar in a window of its own.
+apt: evolution
+size: 80 MB
+
+name: transmission
+title: Transmission
+version: ubuntu
+kind: big
+icon: caravan
+about: Downloads torrents, like free Linux systems.
+apt: transmission-gtk
+size: 5 MB
+
+name: keepassxc
+title: KeePassXC
+version: ubuntu
+kind: tool
+icon: lock
+about: Keeps all your passwords safe behind one.
+apt: keepassxc
+size: 30 MB
+
+name: dosbox
+title: DOSBox
+version: ubuntu
+kind: big
+icon: shell
+about: Runs the games and programs of old PCs.
+apt: dosbox
+size: 5 MB
+
+name: scummvm
+title: ScummVM
+version: ubuntu
+kind: big
+icon: game
+about: Plays classic adventure games.
+apt: scummvm
+size: 90 MB
+
+name: supertux
+title: SuperTux
+version: ubuntu
+kind: big
+icon: game
+about: Jump and run with a penguin.
+apt: supertux
+size: 200 MB
+
+name: htop
+title: htop
+version: ubuntu
+kind: tool
+icon: watchtower
+about: Watch the PC work, in the Shell.
+apt: htop
+size: 1 MB
+
+name: git
+title: Git
+version: ubuntu
+kind: tool
+icon: studio
+about: Keeps every version of your programs.
+apt: git
+size: 10 MB
+
+name: gcc
+title: C compiler
+version: ubuntu
+kind: tool
+icon: studio
+about: Write programs in C, like the ones in ZigguratOS.
+apt: gcc make libc6-dev libx11-dev
+size: 200 MB
+
+name: python
+title: Python
+version: ubuntu
+kind: tool
+icon: studio
+about: Another easy language to program in.
+apt: python3 idle
+size: 40 MB

@@ -1,3 +1,5 @@
-#!/bin/sh
+#!/bin/bash
 # Gets the newest programs. The kernel and graphics driver stay as they are, because they belong together.
-sudo apt-get update && sudo apt-get upgrade
+printf '\e[34mWhat is new:\e[0m\n'; n=$(ziggurat-update check) && echo "${n:-Nothing special.}" || { echo "The internet can't be reached."; exit 1; }
+printf '\n\e[34mFirefox and the system:\e[0m\n'; sudo apt-get update -qq && sudo apt-get upgrade
+printf '\n\e[34mThings from the Tablet Market:\e[0m\n'; zpm upgrade

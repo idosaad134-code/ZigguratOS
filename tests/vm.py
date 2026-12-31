@@ -36,16 +36,16 @@ def run(*a, **k):
 
 
 class VM:
-    def __init__(self, name, firmware='secureboot', media='usb', stick_gb=8, extra=(), mem=1800, keep=False, windows=True, res=(1920, 1080), sound='usb', net=True):
-        self.name, self.d = name, '/work/vm/' + name
+    def __init__(self, name, firmware='secureboot', media='usb', stick_gb=8, extra=(), mem=1800, keep=False, windows=True, res=(1920, 1080), sound='usb', net=True, gpu='VGA,vgamem_mb=64', nic='e1000e', cpu='host', usb='qemu-xhci', lan=None):
+        self.name, self.d, self.bios = name, '/work/vm/' + name, firmware == 'bios'
         os.makedirs(self.d, exist_ok=True)
         os.makedirs(SHOTS, exist_ok=True)
         self.t0 = time.time()
         d = self.d
-        args = ['qemu-system-x86_64', '-enable-kvm', '-cpu', 'host', '-smp', '4', '-m', str(mem), '-display', 'none',
+        args = ['qemu-system-x86_64', '-enable-kvm', '-cpu', cpu, '-smp', '4', '-m', str(mem), '-display', 'none',
                 '-machine', 'q35' + (',smm=on' if firmware == 'secureboot' else ''), '-rtc', 'base=localtime',
-                '-device', 'qemu-xhci,id=xhci', '-device', 'usb-kbd,bus=xhci.0', '-device', 'usb-tablet,bus=xhci.0',
-                '-device', 'VGA,vgamem_mb=64,edid=on,xres=%d,yres=%d' % res,
+                '-device', usb + ',id=xhci', '-device', 'usb-kbd,bus=xhci.0', '-device', 'usb-tablet,bus=xhci.0',
+                '-device', gpu + (',edid=on,xres=%d,yres=%d' % res if gpu.startswith(('VGA', 'virtio', 'bochs', 'qxl')) else ''),
                 '-qmp', 'unix:%s/qmp,server=on,wait=off' % d, '-serial', 'unix:%s/serial,server=on,wait=off' % d,
                 '-no-reboot' if False else '-boot', 'menu=off']
         if firmware in ('secureboot', 'uefi'):
@@ -71,10 +71,14 @@ class VM:
             self.win_sum = run('sha256sum', self.win).split()[0]
             args += ['-drive', 'if=none,id=win,format=raw,file=' + self.win, '-device', 'nvme,drive=win,serial=WINDOWS,bootindex=9']
         if net:
-            args += ['-netdev', 'user,id=n0', '-device', 'e1000e,netdev=n0']
+            args += ['-netdev', 'user,id=n0', '-device', nic + ',netdev=n0']
+        else:
+            args += ['-nic', 'none']
+        if lan:                                 # a second card, on a cable between two virtual PCs
+            args += ['-netdev', 'socket,id=n1,%s=127.0.0.1:%d' % ('listen' if lan[1] == 1 else 'connect', lan[0]), '-device', 'virtio-net-pci,netdev=n1,mac=52:54:00:00:77:%02x' % lan[1]]
         self.wav = d + '/sound.wav'
         args += ['-audiodev', 'wav,id=snd,path=%s,out.frequency=48000' % self.wav]
-        args += ['-device', 'usb-audio,bus=xhci.0,audiodev=snd'] if sound == 'usb' else ['-device', 'intel-hda', '-device', 'hda-duplex,audiodev=snd']
+        args += ['-device', 'usb-audio,bus=xhci.0,audiodev=snd'] if sound == 'usb' else ['-device', 'intel-hda', '-device', 'hda-duplex,audiodev=snd'] if sound == 'hda' else ['-device', sound + ',audiodev=snd']
         for key, body in (('systemd.extra-unit.zigtest.service', SHELL), ('systemd.unit-dropin.multi-user.target', b'[Unit]\nWants=zigtest.service\n')):
             args += ['-smbios', 'type=11,value=io.systemd.credential.binary:%s=%s' % (key, base64.b64encode(body).decode())]
         args += list(extra)
@@ -194,12 +198,26 @@ class VM:
                 return False
             self._read()
             if 'ZIGSHELL' in self.buf:
-                time.sleep(0.3)
+                while 'READY' not in self.buf and time.time() < end:    # letters sent before it really listens get lost
+                    self.s.sendall(b'\x03\necho REA""DY\n')
+                    wait = time.time() + 0.5
+                    while 'READY' not in self.buf and time.time() < wait:
+                        self._read()
                 self.say('system is up')
                 return True
         self.say('NO SHELL after %ds' % timeout)
         self.shot(self.name + '-stuck')
         return False
+
+    def again(self, timeout=45, keys=()):
+        """After a restart: waits until the PC starts from the stick, then picks a line in the first menu."""
+        end = time.time() + timeout
+        if self.bios:                           # an old BIOS says nothing on the serial line
+            time.sleep(11)
+        while not self.bios and time.time() < end and not re.search(r'starting Boot|Booting from', self.buf):
+            self._read()
+        time.sleep(0 if self.bios else 4.5)
+        self.key(*keys, 'ret')
 
     def wait_desktop(self, timeout=40):
         end = time.time() + timeout
@@ -211,6 +229,49 @@ class VM:
         self.say('NO DESKTOP')
         self.sh('tail -40 /home/user/.local/share/ziggurat/desktop.log')
         return False
+
+    def ready(self):
+        """Closes the welcome tour, so that a test begins on an empty desktop."""
+        self.sh('for i in $(seq 30); do pgrep -f "zigui welcome" >/dev/null && break; sleep 0.2; done; sleep 0.8; runuser -u user -- touch /home/user/.config/ziggurat-setup-done; pkill -f "zigui welcome"', quiet=True)
+        time.sleep(0.6)
+
+    def app(self, name, wait=2):
+        """Opens something the way people do: the Win key, a few letters, Enter."""
+        self.key('meta_l')
+        time.sleep(0.8)
+        self.type(name)
+        time.sleep(0.6)
+        self.key('ret')
+        time.sleep(wait)
+
+    def plug(self, label, files=(), mb=64):
+        """Plugs in a USB stick with some files on it."""
+        img = '%s/%s.img' % (self.d, label.lower())
+        if os.path.exists(img):
+            os.remove(img)
+        run('mkfs.vfat', '-n', label, '-C', img, str(mb * 1024))
+        for f, to in files:
+            run('mcopy', '-i', img, f, '::/' + to)
+        self.qmp('blockdev-add', driver='raw', **{'node-name': 'n' + label.lower(), 'file': {'driver': 'file', 'filename': img}})
+        self.qmp('device_add', driver='usb-storage', id='d' + label.lower(), bus='xhci.0', drive='n' + label.lower(), removable=True)
+        time.sleep(3)
+        return img
+
+    def spot(self, title):
+        """Where a window is: x, y, width, height of its inside."""
+        o = self.user('xwininfo -name "%s" | sed -nE "s/.*(Absolute upper-left [XY]|Width|Height): *//p" | tr "\\n" " "' % title, quiet=True).split()
+        return [int(n) for n in o[:4]]
+
+    def put(self, title, x, y, w=None, h=None):
+        a = self.spot(title)
+        self.user("zs -e 'PLACE(\"%s\", %d, %d, %d, %d);'" % (title, x, y, w or a[2], h or a[3]), quiet=True)
+
+    def photo(self, name, title, margin=14):
+        """A picture of one window with a bit of desktop around it."""
+        from PIL import Image
+        x, y, w, h = self.spot(title)
+        im = Image.open(self.shot(name)).convert('RGB')
+        im.crop((max(0, x - 16 - margin), max(0, y - 20 - margin), min(im.width, x + w + 26 + margin), min(im.height, y + h + 26 + margin))).save('%s/%s.png' % (SHOTS, name))
 
     def alive(self):
         a = open(self.shot(self.name + '-alive'), 'rb').read()

@@ -1,0 +1,6 @@
+U=$R/home/user; mkdir -p $U/Pictures; convert -size 900x600 plasma:red-blue -swirl 90 $U/Pictures/swirl.jpg; convert -size 640x400 gradient:orange-navy $U/Pictures/evening.png; cp /src/docs/images/desktop.png $U/Pictures/ 2>/dev/null; chown -R 1000:1000 $U/Pictures
+go zigui pigment; sleep 1.2; where Pigment
+drag() { xdotool mousemove $((X+$1*2)) $((Y+$2*2)) mousedown 1; for i in 1 2 3 4 5 6 7 8; do xdotool mousemove $((X+($1+($3-$1)*i/8)*2)) $((Y+($2+($4-$2)*i/8)*2)); sleep .03; done; xdotool mouseup 1; sleep .2; }
+at Pigment 170 290; drag 100 100 260 180; key s; at Pigment 380 290; drag 120 60 380 90; key r; at Pigment 250 290; drag 300 150 400 220; key d; at Pigment 430 290; drag 180 130 240 190; key f; at Pigment 200 290; at Pigment 200 60; sleep .4; wshot p1 Pigment
+key m; drag 280 140 420 230; drag 340 180 200 90; sleep .3; key t; at Pigment 90 210; sleep .5; type_ "Uruk"; key Return; sleep .4; wshot p2 Pigment; key ctrl+z; key ctrl+z; at Pigment 270 8; sleep .5; shot p3; key Escape
+go zigui seer /home/user/Pictures/swirl.jpg; sleep 1.2; wshot p4 Seer; key c; sleep .6; wshot p5 Seer; key Right; sleep .7; wshot p6 Seer; key f; sleep .8; shot p7

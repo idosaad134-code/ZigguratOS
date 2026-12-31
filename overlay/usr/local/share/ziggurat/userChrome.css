@@ -1,6 +1,6 @@
 /* Firefox in 16 colours: white paper, blue ink, square corners, text buttons. */
 :root {
-  --z-font: "Px IBM CGA", "DejaVu Sans Mono", monospace;
+  --z-font: "@FONT@", "Px IBM CGA", "DejaVu Sans Mono", monospace;
   --toolbox-bgcolor: #aaa !important; --toolbox-bgcolor-inactive: #aaa !important; --toolbar-bgcolor: #fff !important;
   --toolbar-color: #00a !important; --toolbar-field-background-color: #fff !important; --toolbar-field-color: #000 !important;
   --toolbar-field-focus-background-color: #fff !important; --toolbar-field-focus-color: #000 !important;
@@ -49,3 +49,7 @@
 menupopup, panel { --panel-border-color: #a0a !important; --panel-background: #fff !important; --panel-color: #00a !important; --panel-shadow: none !important; }
 menupopup > menuitem[_moz-menuactive], menupopup > menu[_moz-menuactive] { background: #ff5 !important; color: #a00 !important; }
 #statuspanel-label { background: #ff5 !important; color: #00a !important; border: 2px solid #00a !important; font-size: @FS@px !important; }
+/* the magnifying glass is enough, its little arrow doesn't fit pixel letters */
+.searchmode-switcher-dropmarker, .searchmode-switcher-title, .searchmode-switcher-wordmark { display: none !important; }
+/* a helper letter that Firefox hides behind the glass; a corner of it would show */
+.urlbar-visually-hidden { opacity: 0 !important; }

@@ -2,6 +2,8 @@
 systemd systemd-sysv systemd-resolved systemd-timesyncd libpam-systemd dbus dbus-user-session polkitd udev kmod sudo
 initramfs-tools busybox-initramfs zstd e2fsprogs fdisk util-linux mount procps psmisc less file unzip zip nano
 tzdata ca-certificates curl iputils-ping apparmor kbd pciutils usbutils bash-completion
+# --- login screen, password for the saved files, firewall, disk health, archives, small file systems
+greetd cryptsetup-bin nftables smartmontools libarchive-tools fuse3 libfuse3-4 exfatprogs dosfstools
 # --- kernel, drivers, firmware
 linux-image-7.0.0-56-generic linux-modules-7.0.0-56-generic amd64-microcode intel-microcode
 linux-firmware-amd-graphics linux-firmware-intel-graphics linux-firmware-intel-misc linux-firmware-intel-wireless
@@ -11,7 +13,7 @@ linux-modules-nvidia-595-open-7.0.0-56-generic xserver-xorg-video-nvidia-595 lib
 # --- screen
 xserver-xorg-core xserver-xorg-input-libinput xserver-xorg-legacy xinit xauth x11-xserver-utils x11-xkb-utils x11-utils xkb-data
 libgl1-mesa-dri libglx-mesa0 libegl-mesa0 libgbm1 mesa-va-drivers va-driver-all
-xfwm4 xfconf xterm feh scrot xclip xdg-utils brightnessctl
+xfwm4 xfconf xterm xinput scrot xclip xdg-utils brightnessctl libimlib2t64 libxss1 libxtst6 libxkbcommon0
 # --- network
 network-manager wpasupplicant wireless-regdb iw
 # --- sound

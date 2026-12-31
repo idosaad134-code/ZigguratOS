@@ -1,0 +1,2 @@
+go zigui pigment; sleep 1.5; go zigui calc; sleep 1; list() { as_user bash -c 'for w in $(xprop -root _NET_CLIENT_LIST | grep -oE "0x[0-9a-f]+"); do xprop -id $w WM_NAME _NET_WM_DESKTOP | tr "\n" " "; echo; done; xprop -root _NET_CURRENT_DESKTOP' | grep -vE "Status|Task bar|\"Desktop"; echo; }
+echo "--- list"; list; xdotool search --name Pigment windowactivate; sleep .5; xdotool key super+shift+3; sleep 1; list; xdotool key super+3; sleep 1; list; shot k1

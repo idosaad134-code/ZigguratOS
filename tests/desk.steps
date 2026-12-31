@@ -1,0 +1,4 @@
+sleep 2; shot d1
+click 1200 500 3 0.8; shot d2; key Down Down Down Down Down Down Right; sleep 0.8; shot d3; key Escape Escape
+xdotool key Super_L; sleep 0.8; shot d4; type_ "cal"; sleep 0.6; shot d5; key Escape
+xdotool mousemove 60 60 mousedown 1; for i in 1 2 3 4 5 6; do xdotool mousemove $((60+i*30)) $((60+i*70)); sleep 0.05; done; shot d6; xdotool mouseup 1

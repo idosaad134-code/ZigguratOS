@@ -1,1 +1,0 @@
-sleep 1; go web; sleep 7; go zigui calc; sleep 1; xdotool key Super_L; sleep 1; shot r-$SIZE

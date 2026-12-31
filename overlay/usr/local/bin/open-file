@@ -1,13 +1,22 @@
 #!/bin/bash
 # Opens a file in the right program.
 f=$(realpath -- "$1") || exit 1
+case ${f,,} in
+    *.zs) exec zigui studio "$f" ;;
+    *.ur) exec zigui ur "$f" ;;
+    *.zpk) exec zigui market "$f" ;;
+    *.svg) exec web "$f" ;;
+esac
 case $(file -Lb --mime-type -- "$f") in
-    inode/directory) exec env ZIG_WINDOW=1 files "$f" ;;
-    image/*) exec feh --scale-down --auto-zoom --image-bg white -- "$f" ;;
-    video/*|audio/*) exec mpv --force-window=yes -- "$f" ;;
+    inode/directory) exec zigui scribe "$f" ;;
+    image/*) exec zigui seer "$f" ;;
+    audio/*) exec zigui lyre "$f" ;;
+    video/*) exec mpv --force-window=yes -- "$f" ;;
     application/pdf|text/html) exec web "$f" ;;
+    application/zip|application/x-tar|application/gzip|application/x-gzip|application/x-xz|application/x-bzip2|application/zstd|application/x-7z-compressed|application/x-rar|application/vnd.debian.binary-package) exec zigui seal "$f" ;;
     *) case ${f,,} in
-        *.mp3|*.ogg|*.opus|*.flac|*.wav|*.m4a|*.mp4|*.mkv|*.webm|*.avi|*.mov) exec mpv --force-window=yes -- "$f" ;;
-        *) exec env ZIG_WINDOW=1 edit "$f" ;;
+        *.mp3|*.ogg|*.opus|*.flac|*.wav|*.m4a) exec zigui lyre "$f" ;;
+        *.mp4|*.mkv|*.webm|*.avi|*.mov) exec mpv --force-window=yes -- "$f" ;;
+        *) exec zigui nisaba "$f" ;;
     esac ;;
 esac

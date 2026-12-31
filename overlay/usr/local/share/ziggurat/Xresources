@@ -1,7 +1,7 @@
 Xcursor.theme: Ziggurat
 Xcursor.size: @CUR@
 Xft.dpi: @DPI@
-XTerm*faceName: Px IBM CGA:pixelsize=@PX@
+XTerm*faceName: @FONT@:pixelsize=@PX@
 
 XTerm*scaleHeight: 1.25
 XTerm*internalBorder: @PAD@

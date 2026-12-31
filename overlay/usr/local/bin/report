@@ -2,8 +2,10 @@
 # Collects technical details in one file, for getting help. WiFi names and hardware addresses are left out.
 out=~/Report.txt
 {
-    echo "ZigguratOS 1.0 report, $(date '+%F %T')"
+    echo "$(sed -n 's/^PRETTY_NAME="\(.*\)"/\1/p' /etc/os-release) report, $(date '+%F %T')"
     echo; echo "== started with"; cat /proc/cmdline
+    echo; echo "== parts"; /usr/local/lib/ziggurat/hardware
+    echo; echo "== crashes"; tail -20 /var/log/ziggurat-crashes 2>/dev/null
     echo; echo "== PC"; cat /sys/class/dmi/id/{sys_vendor,product_name,board_name,bios_version} 2>/dev/null
     echo; echo "== cards and drivers"; lspci -nnk
     echo; echo "== USB"; lsusb

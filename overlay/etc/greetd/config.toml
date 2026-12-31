@@ -1,0 +1,13 @@
+[terminal]
+vt = 1
+
+[general]
+runfile = "/run/greetd.run"
+
+[default_session]
+command = "/usr/local/lib/ziggurat/greeter"
+user = "_greetd"
+
+[initial_session]
+command = "/usr/local/bin/ziggurat-start"
+user = "user"

@@ -1,5 +1,8 @@
-sleep 0.5; shot t0-start; go files; sleep 1.6; shot t1-files; key F10; sleep 0.4
-as_user bash -c 'printf "#include <stdio.h>\n\n/* A tiny test. */\nint main(void) {\n    int n = 42;\n    printf(\"Hello, temple %%d\\\\n\", n);\n    return 0;\n}\n" > ~/Documents/hello.c'
-go edit /home/user/Documents/hello.c; sleep 1.6; shot t2-edit; key ctrl+q; sleep 0.3
-go edit /home/user/Notes.txt; sleep 1.2; type_ "Hi! "; key ctrl+s; sleep 0.4; shot t3-notes; key ctrl+q; head -1 /tmp/stage/root/home/user/Notes.txt
-xdotool keydown alt; sleep 0.1; xdotool key Tab; sleep 0.6; shot t4-alttab; xdotool keyup alt
+# Nisaba: typing, choosing, undo, finding, saving
+F=$R/home/user/Documents/hello.txt; as_user bash -c 'printf "one two three\nfour five six\n\nאבג abc ü ñ €\nthe end\n" > ~/Documents/hello.txt'
+go zigui nisaba /home/user/Documents/hello.txt; sleep 1.2; type_ "Hi! "; key ctrl+s; sleep 0.4; echo "1: $(head -1 $F)"
+key ctrl+z ctrl+s; sleep 0.4; echo "2: $(head -1 $F)"; key ctrl+y ctrl+s; sleep .3; echo "3: $(head -1 $F)"
+key End shift+ctrl+Left ctrl+x Down End space ctrl+v ctrl+s; sleep 0.6; echo "4: $(head -2 $F | tr '\n' '|')"
+key ctrl+Home; key ctrl+f; type_ "end"; sleep .3; key Escape; type_ "END"; key ctrl+s; sleep .4; echo "5: $(tail -1 $F)"
+key ctrl+a ctrl+c ctrl+End; key Return ctrl+v ctrl+s; sleep .8; echo "6: $(wc -l < $F) lines, $(grep -c 'ü ñ €' $F) with special letters"; wshot t1 Nisaba
+key ctrl+Home shift+Down shift+Down Delete ctrl+s; sleep .4; echo "7: $(wc -l < $F) lines"; key ctrl+q; sleep .4; echo "windows left: $(xdotool search --name Nisaba | wc -l)"

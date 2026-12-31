@@ -1,0 +1,7 @@
+# first start
+go zigui welcome; sleep 2.4; wshot h1 Welcome; key Right; sleep .6; wshot h2 Welcome; key Right; sleep .8; wshot h3 Welcome; at Welcome 180 80; sleep 2; shot h4; key Right; sleep .7; wshot h5 Welcome; key Right; sleep .5; wshot h6 Welcome; key Right; sleep .5; wshot h7 Welcome; key Escape
+go zigui say "USB stick connected" "PHOTOS is in Scribe" usb; sleep .6; go zigui say "Updates" "There is a new version of ZigguratOS: 2.1. Look in the Tablet Market." market; sleep 1; shot h8
+go zigui oops Pigment 11 "zigui pigment"; sleep 1; wshot h9 "A tablet broke"; key Escape
+xdotool mousemove 5 5; go zigui saver stars; sleep 2.5; shot h10; key space; sleep .5; go zigui saver logo; sleep 2; shot h11; key space; sleep .5; go zigui saver signs; sleep 3; shot h12; key space; sleep .6
+echo user:secret | chroot $R chpasswd; go zigui lock; sleep 1.5; type_ "wrong"; key Return; sleep 3; shot h13; type_ "secret"; key Return; sleep 1.5; shot h14
+go zigui login; sleep 1.5; shot h15; xdotool key Escape; pkill -f "zigui login"; go env ZIG_BYE_TEST=1 zigui bye off; sleep 1.1; shot h16

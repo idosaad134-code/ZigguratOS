@@ -1,0 +1,5 @@
+#!/bin/sh
+# zsound start|stop|note|error|usb|unusb|camera|trash|test     plays one of the system's sounds, if sounds are on
+[ "$1" = test ] || [ "$(zigui conf get sounds 1)" = 1 ] || exit 0
+f=/usr/local/share/ziggurat/sounds/$1.wav
+[ -e "$f" ] && exec paplay "$f" >/dev/null 2>&1

@@ -1,254 +1,191 @@
-/* The MENU, the list of extra programs, and the "Turn off" box. */
+/* The MENU (apps, with a search line that also finds installed programs) and the "Turn off" box. */
 #include "z16.h"
 #include <ctype.h>
-#include <dirent.h>
 #include <unistd.h>
 
-typedef struct { const char *icon, *name; KeySym key; const char *kname; int col; const char *cmd; } Item;
-static const Item items[] = {
-    { "web", "Firefox", XK_F1, "F1", BLUE, "web" },
-    { "files", "Files", XK_F2, "F2", BROWN, "files" },
-    { "terminal", "Terminal", XK_F3, "F3", BLACK, "terminal" },
-    { "editor", "Text editor", XK_F4, "F4", PURPLE, "edit" },
-    { "calc", "Calculator", XK_F5, "F5", DGRAY, "zigui calc" },
-    { "snake", "Snake", XK_F6, "F6", GREEN, "zigui snake" },
-    { "wifi", "WiFi", XK_F7, "F7", LBLUE, "zigui wifi" },
-    { "sound", "Sound", XK_F8, "F8", LPURPLE, "zigui sound" },
-    { "more", "More programs", XK_F9, "F9", CYAN, "zigui apps" },
-    { "power", "Turn off", XK_F10, "F10", RED, "zigui power" },
-};
-enum { NITEMS = sizeof items / sizeof *items, SHADOW = 5 };
+enum { SHADOW = 5 };
 
-/* Only one popup at a time: opening it again closes it. */
-static void single(const char *name) {
+/* Only one of these at a time: opening it again closes it. */
+void z_single(const char *name) {
     Atom a = XInternAtom(zd, name, False);
     Window o = XGetSelectionOwner(zd, a);
     if (o) { XKillClient(zd, o); XSync(zd, False); exit(0); }
     XSetSelectionOwner(zd, a, zg->id, CurrentTime);
 }
 
-static void grab_all(Win *w) {
-    for (int i = 0; i < 60; i++) {
-        int k = XGrabKeyboard(zd, w->id, False, GrabModeAsync, GrabModeAsync, CurrentTime);
-        int p = XGrabPointer(zd, w->id, True, ButtonPressMask | ButtonReleaseMask | PointerMotionMask,
-                             GrabModeAsync, GrabModeAsync, None, None, CurrentTime);
-        if (k == GrabSuccess && p == GrabSuccess) return;
-        usleep(20000);
+static void let_go(void) {
+    XUngrabKeyboard(zd, CurrentTime);
+    XUngrabPointer(zd, CurrentTime);
+    XSync(zd, False);
+}
+
+typedef struct { const char *icon, *name, *what; const char *cmd; const App *app; char file[600]; } Hit;
+
+static int search(const char *q, Hit *h, int max) {
+    static App *all;
+    static int total = -1;
+    int n = 0;
+    if (total < 0) total = read_apps(&all);
+    for (int pass = 0; pass < 2; pass++)            /* names that start with it come first */
+        for (int i = 0; i < nzapps && n < max; i++) {
+            const AppInfo *a = &zapps[i];
+            const char *in = strcasestr(a->name, q), *in2 = strcasestr(a->what, q);
+            int first = in == a->name || (in && in[-1] == ' ');
+            if (pass ? (first || (!in && !in2)) : !first) continue;
+            h[n++] = (Hit){ a->icon, a->name, a->what, a->cmd, NULL, "" };
+        }
+    for (int i = 0; i < total && n < max; i++)
+        if (strcasestr(all[i].name, q)) h[n++] = (Hit){ all[i].icon[0] ? all[i].icon : "tablet", all[i].name, "Installed program", NULL, &all[i], "" };
+    if (strlen(q) > 2 && n < max) {                 /* and files at home */
+        static char o[8192];
+        char *s = quote(q), *ctx;
+        sh_out(o, sizeof o, "cd && timeout 0.7 find . -maxdepth 6 -path '*/.*' -prune -o -iname '*'%s'*' -print 2>/dev/null | head -8", s);
+        free(s);
+        for (char *l = strtok_r(o, "\n", &ctx); l && n < max; l = strtok_r(NULL, "\n", &ctx)) {
+            Hit *t = &h[n];
+            snprintf(t->file, sizeof t->file, "%s/%s", home_dir(), l + 2);
+            t->icon = file_icon(t->file, 0);
+            t->name = strrchr(t->file, '/') + 1;
+            t->what = t->file + strlen(home_dir()) + 1;
+            t->cmd = NULL;
+            t->app = NULL;
+            n++;
+        }
     }
+    return n;
 }
 
 int menu_main(int argc, char **argv) {
     (void)argc; (void)argv;
     z_init();
-    enum { COLS = 26, ROWS = 33, PITCH = 24 };
-    int w = COLS * 8 + SHADOW, h = ROWS * 8 + SHADOW;
-    int y = zlh - 15 - h;
+    enum { COLS = 46, PITCH = 19, ROWN = 11 };
+    int w = COLS * 8 + SHADOW, h = 32 * 8 + SHADOW, W = COLS * 8, H = 32 * 8;
+    int y = zlh - 15 - h, x = 8;
     if (y < 0) y = 0;
-    Win *v = z_open("menu", "MENU", 8, y, w, h, Z_POPUP | Z_FIXED);
-    single("_ZIGGURAT_MENU");
+    if (x + w > zlw) x = 0;
+    Win *v = z_open("menu", "MENU", x, y, w, h, Z_POPUP | Z_FIXED);
+    z_single("_ZIGGURAT_MENU");
     z_shadow_shape(v, SHADOW);
     XMapRaised(zd, v->id);
     XSync(zd, False);
-    grab_all(v);
-    int sel = 0;
+    z_grab(v);
+    Field f;
+    field_set(&f, "");
+    static Hit hits[40];
+    int sel = 0, n = nzapps, cw = (W - 16) / 2;
     Ev e = { .type = EV_TICK };
     for (;;) {
-        int go = -1;
+        int go = -1, act = -1, was = f.s[0] != 0;
+        if (e.type == EV_KEY && e.key != XK_space && field_key(&f, &e)) { sel = 0; n = f.s[0] ? search(f.s, hits, 11) : nzapps; }
+        else if (e.type == EV_KEY && e.key == XK_space && was && field_key(&f, &e)) { sel = 0; n = search(f.s, hits, 11); }
+        int find = f.s[0] != 0;
+        zg = v;
         ui = &e;
-        rect(0, 0, w, h, BLACK);
-        box(0, 0, COLS, ROWS, "MENU", PURPLE, WHITE);
-        for (int i = 0; i < NITEMS; i++) {
-            int iy = 13 + i * PITCH;
-            if (e.type == EV_MOVE && over(8, iy - 3, COLS * 8 - 16, PITCH - 1)) sel = i;
-            if (hit(8, iy - 3, COLS * 8 - 16, PITCH - 1)) go = i;
-            if (i == sel) rect(9, iy - 3, COLS * 8 - 18, 22, YELLOW);
-            icon(16, iy, items[i].icon);
-            text(42, iy + 4, items[i].name, items[i].col, CLEAR);
-            text(COLS * 8 - 10 - ulen(items[i].kname) * 8, iy + 4, items[i].kname, DGRAY, CLEAR);
+        rect(0, 0, w, h, PIC(BLACK));
+        box(0, 0, COLS, 32, "MENU", PURPLE, WHITE);
+        text(12, 14, "Search:", DGRAY, CLEAR);
+        field_draw(&f, 72, 11, W - 84, 1, 0);
+        for (int i = 0; i < n; i++) {
+            int iy = 28 + (find ? i : i % ROWN) * PITCH, ix = 8 + (find ? 0 : i / ROWN * cw), iw = find ? W - 16 : cw;
+            if (e.type == EV_MOVE && over(ix, iy, iw, PITCH)) sel = i;
+            if (hit(ix, iy, iw, PITCH)) go = i;
+            if (i == sel) rect(ix + 1, iy, iw - 2, PITCH, HBG);
+            int c = i == sel ? HFG : BLUE;
+            if (find) {
+                icon(ix + 6, iy + 1, hits[i].icon);
+                textn(ix + 28, iy + 6, hits[i].name, 20, c, CLEAR);
+                textn(ix + 196, iy + 6, hits[i].what, 19, i == sel ? HFG : DGRAY, CLEAR);
+            } else {
+                icon(ix + 6, iy + 1, zapps[i].icon);
+                text(ix + 28, iy + 6, zapps[i].name, c, CLEAR);
+            }
+        }
+        if (find && !n) text(16, 34, "Nothing found.", DGRAY, CLEAR);
+        rect(8, H - 20, W - 16, 1, PURPLE);
+        const char *tip = !n ? "" : find ? hits[sel].what : zapps[sel].what;
+        textn(12, H - 15, tip, 33, PURPLE, CLEAR);
+        icon(W - 74, H - 19, "lock");
+        icon(W - 52, H - 19, "restart");
+        icon(W - 30, H - 19, "power");
+        for (int i = 0; i < 3; i++) {
+            int bx = W - 76 + i * 22;
+            static const char *const say[] = { "Lock the screen", "Restart", "Turn off" };
+            if (over(bx, H - 20, 20, 17)) { frame(bx, H - 20, 20, 18, RED); rect(10, H - 16, 268, 10, WHITE); text(12, H - 15, say[i], RED, CLEAR); }
+            if (hit(bx, H - 20, 20, 17)) act = i;
         }
         z_present(v);
         if (hit((COLS - 5) * 8, 0, 24, 8)) return 0;
-        if (e.type == EV_DOWN && go < 0 && !over(0, 0, COLS * 8, ROWS * 8)) return 0;
+        if (e.type == EV_DOWN && go < 0 && act < 0 && !over(0, 0, W, H)) return 0;
         if (e.type == EV_KEY) {
             KeySym k = e.key;
             if (k == XK_Escape || k == XK_Super_L || k == XK_Super_R) return 0;
-            if (k == XK_Down || k == XK_Tab) sel = (sel + 1) % NITEMS;
-            if (k == XK_Up) sel = (sel + NITEMS - 1) % NITEMS;
-            if (k == XK_Return || k == XK_space) go = sel;
-            for (int i = 0; i < NITEMS; i++) if (k == items[i].key) go = i;
-            if (isalpha(e.ch))
-                for (int i = 1; i <= NITEMS; i++) {
-                    int j = (sel + i) % NITEMS;
-                    if (tolower(items[j].name[0]) == tolower(e.ch)) { sel = j; break; }
-                }
+            if (n) {
+                if (k == XK_Down || k == XK_Tab) sel = (sel + 1) % n;
+                if (k == XK_Up) sel = (sel + n - 1) % n;
+                if (!find && (k == XK_Right || k == XK_Left)) sel = sel >= ROWN ? sel - ROWN : sel + ROWN < n ? sel + ROWN : sel;
+                if (k == XK_Return || (k == XK_space && !find)) go = sel;
+            }
             if (go < 0) { e.type = EV_TICK; continue; }
         }
+        if (act >= 0) {
+            let_go();
+            launch(act == 0 ? "zigui lock" : act == 1 ? "zigui bye restart" : "zigui power");
+            return 0;
+        }
         if (go >= 0) {
-            XUngrabKeyboard(zd, CurrentTime);
-            XUngrabPointer(zd, CurrentTime);
-            XSync(zd, False);
-            launch(items[go].cmd);
+            let_go();
+            if (!find) launch(zapps[go].cmd);
+            else if (hits[go].cmd) launch(hits[go].cmd);
+            else if (hits[go].app) start_app(hits[go].app);
+            else open_path(hits[go].file);
             return 0;
         }
         z_next(1000, &e);
     }
 }
 
-/* ---------------------------------------------- More programs */
-typedef struct { char name[80], exec[300]; int term; } App;
-static App apps[400];
-static int napps;
-
-static void read_desktop(const char *path) {
-    FILE *f = fopen(path, "r");
-    if (!f || napps >= 400) { if (f) fclose(f); return; }
-    App a = { "", "", 0 };
-    char l[1024];
-    int main_part = 0, hide = 0, app = 0;
-    while (fgets(l, sizeof l, f)) {
-        l[strcspn(l, "\r\n")] = 0;
-        if (l[0] == '[') { main_part = !strcmp(l, "[Desktop Entry]"); continue; }
-        if (!main_part) continue;
-        if (!strncmp(l, "Name=", 5)) snprintf(a.name, sizeof a.name, "%s", l + 5);
-        else if (!strncmp(l, "Exec=", 5)) snprintf(a.exec, sizeof a.exec, "%s", l + 5);
-        else if (!strcmp(l, "Terminal=true")) a.term = 1;
-        else if (!strcmp(l, "Type=Application")) app = 1;
-        else if (!strcmp(l, "NoDisplay=true") || !strcmp(l, "Hidden=true") || !strncmp(l, "OnlyShowIn=", 11)) hide = 1;
-    }
-    fclose(f);
-    if (hide || !app || !a.name[0] || !a.exec[0]) return;
-    char *o = a.exec;
-    for (char *p = a.exec; *p; p++) {                      /* drop %f %U and friends */
-        if (*p == '%' && p[1]) { p++; if (*p == '%') *o++ = '%'; continue; }
-        *o++ = *p;
-    }
-    *o = 0;
-    for (int i = 0; i < napps; i++) if (!strcmp(apps[i].name, a.name)) return;
-    apps[napps++] = a;
-}
-
-static int by_name(const void *a, const void *b) { return strcasecmp(((App *)a)->name, ((App *)b)->name); }
-
-int apps_main(int argc, char **argv) {
-    (void)argc; (void)argv;
-    char dir[3][300], p[700];
-    snprintf(dir[0], 300, "%s/.local/share/applications", getenv("HOME") ? getenv("HOME") : "");
-    strcpy(dir[1], "/usr/local/share/applications");
-    strcpy(dir[2], "/usr/share/applications");
-    for (int i = 0; i < 3; i++) {
-        DIR *d = opendir(dir[i]);
-        struct dirent *e;
-        while (d && (e = readdir(d)))
-            if (strstr(e->d_name, ".desktop")) { snprintf(p, sizeof p, "%s/%s", dir[i], e->d_name); read_desktop(p); }
-        if (d) closedir(d);
-    }
-    qsort(apps, napps, sizeof *apps, by_name);
-    z_init();
-    enum { W = 288, H = 236, LINES = 15 };
-    Win *v = z_open("apps", "More programs", -1, -1, W, H, Z_FIXED);
-    z_icon(v, "more");
-    XMapWindow(zd, v->id);
-    char find[40] = "";
-    int sel = 0, off = 0;
-    Ev e = { .type = EV_TICK };
-    for (;;) {
-        int list[400], n = 0, go = 0;
-        for (int i = 0; i < napps; i++) if (!find[0] || strcasestr(apps[i].name, find)) list[n++] = i;
-        if (sel >= n) sel = n ? n - 1 : 0;
-        ui = &e;
-        rect(0, 0, W, H, WHITE);
-        text(8, 7, "Find:", DGRAY, CLEAR);
-        frame(52, 4, W - 60, 14, BLUE);
-        int cx = text(57, 7, find, BLACK, CLEAR);
-        rect(cx, 7, 8, 8, BLUE);
-        if (e.type == EV_WHEEL) off -= e.button * 3;
-        if (e.type == EV_KEY) { if (sel < off) off = sel; if (sel >= off + LINES) off = sel - LINES + 1; }
-        if (off > n - LINES) off = n - LINES;
-        if (off < 0) off = 0;
-        for (int i = 0; i < LINES && off + i < n; i++) {
-            int y = 24 + i * 13, k = off + i;
-            if (e.type == EV_MOVE && over(4, y, W - 16, 13)) sel = k;
-            if (hit(4, y, W - 16, 13)) { sel = k; go = 1; }
-            if (k == sel) rect(4, y, W - 16, 13, YELLOW);
-            textn(10, y + 3, apps[list[k]].name, (W - 30) / 8, k == sel ? RED : BLUE, CLEAR);
-        }
-        if (!n) text(10, 28, "Nothing with that name.", DGRAY, CLEAR);
-        if (n > LINES) {
-            int th = LINES * 13, k = th * LINES / n;
-            for (int yy = 0; yy < th; yy += 8) text(W - 10, 24 + yy, "░", LGRAY, CLEAR);
-            rect(W - 10, 24 + (th - k) * off / (n - LINES), 8, k, BLUE);
-        }
-        text(8, H - 10, "sudo apt install <name> adds more", DGRAY, CLEAR);
-        z_present(v);
-        if (e.type == EV_CLOSE) return 0;
-        if (e.type == EV_KEY) {
-            int l = strlen(find);
-            if (e.key == XK_Escape) return 0;
-            else if (e.key == XK_Down) sel += sel < n - 1;
-            else if (e.key == XK_Up) sel -= sel > 0;
-            else if (e.key == XK_Next) sel = sel + LINES < n ? sel + LINES : n - 1;
-            else if (e.key == XK_Prior) sel = sel > LINES ? sel - LINES : 0;
-            else if (e.key == XK_Return) go = n > 0;
-            else if (e.key == XK_BackSpace && l) { find[l - 1] = 0; sel = 0; }
-            else if (e.ch && l < 25) { find[l] = e.ch; find[l + 1] = 0; sel = 0; }
-            if (!go) {                                      /* draw again with the new choice */
-                if (sel < off) off = sel;
-                if (sel >= off + LINES) off = sel - LINES + 1;
-                e.type = EV_TICK;
-                continue;
-            }
-        }
-        if (go && n) {
-            char cmd[420];
-            snprintf(cmd, sizeof cmd, apps[list[sel]].term ? "zterm -e %s" : "%s", apps[list[sel]].exec);
-            launch(cmd);
-            return 0;
-        }
-        z_next(1000, &e);
-    }
-}
-
-/* ---------------------------------------------- Turn off */
 int power_main(int argc, char **argv) {
     (void)argc; (void)argv;
     z_init();
     static const struct { const char *label; int col; const char *cmd; } b[] = {
-        { "Turn off", RED, "systemctl poweroff" }, { "Restart", BLUE, "systemctl reboot" }, { "Go back", DGRAY, NULL } };
-    enum { COLS = 34, ROWS = 11 };
+        { "Turn off", RED, "zigui bye off" }, { "Restart", BLUE, "zigui bye restart" }, { "Lock", PURPLE, "zigui lock" }, { "Go back", DGRAY, NULL } };
+    enum { COLS = 44, ROWS = 11 };
     int w = COLS * 8 + SHADOW, h = ROWS * 8 + SHADOW;
     Win *v = z_open("power", "Turn off", (zlw - w) / 2, (zlh - h) / 2, w, h, Z_POPUP | Z_FIXED);
-    single("_ZIGGURAT_POWER");
+    z_single("_ZIGGURAT_POWER");
     z_shadow_shape(v, SHADOW);
     XMapRaised(zd, v->id);
     XSync(zd, False);
-    grab_all(v);
+    z_grab(v);
     int sel = 0;
     Ev e = { .type = EV_TICK };
     for (;;) {
         int go = -1;
+        zg = v;
         ui = &e;
-        rect(0, 0, w, h, BLACK);
+        rect(0, 0, w, h, PIC(BLACK));
         box(0, 0, COLS, ROWS, "Turn off", RED, WHITE);
-        icon(20, 20, "power");
-        text(48, 20, "Finished for now?", BLACK, CLEAR);
-        text(48, 32, "Save your work first.", DGRAY, CLEAR);
-        for (int i = 0, x = 20; i < 3; i++) {
+        icon_big(16, 16, "logo", 2);
+        text(60, 20, "Finished for now?", BLACK, CLEAR);
+        text(60, 32, "Save your work first.", DGRAY, CLEAR);
+        for (int i = 0, x = 16; i < 4; i++) {
             int bw = ulen(b[i].label) * 8 + 12;
-            if (e.type == EV_MOVE && over(x, 56, bw, 13)) sel = i;
-            if (i == sel) { frame(x - 2, 54, bw + 4, 17, BLACK); frame(x - 1, 55, bw + 2, 15, YELLOW); }
-            if (button(x, 56, b[i].label, WHITE, b[i].col)) go = i;
-            x += bw + 12;
+            if (e.type == EV_MOVE && over(x, 58, bw, 13)) sel = i;
+            if (i == sel) frame(x - 2, 56, bw + 4, 17, RED);
+            if (button(x, 58, b[i].label, WHITE, b[i].col)) go = i;
+            x += bw + 10;
         }
         z_present(v);
         if (hit((COLS - 5) * 8, 0, 24, 8) || (e.type == EV_DOWN && !over(0, 0, COLS * 8, ROWS * 8))) return 0;
         if (e.type == EV_KEY) {
             if (e.key == XK_Escape) return 0;
-            if (e.key == XK_Right || e.key == XK_Tab) sel = (sel + 1) % 3;
-            if (e.key == XK_Left) sel = (sel + 2) % 3;
+            if (e.key == XK_Right || e.key == XK_Tab) sel = (sel + 1) % 4;
+            if (e.key == XK_Left) sel = (sel + 3) % 4;
             if (e.key == XK_Return || e.key == XK_space) go = sel;
             if (go < 0) { e.type = EV_TICK; continue; }
         }
         if (go >= 0) {
+            let_go();
             if (b[go].cmd) launch(b[go].cmd);
             return 0;
         }

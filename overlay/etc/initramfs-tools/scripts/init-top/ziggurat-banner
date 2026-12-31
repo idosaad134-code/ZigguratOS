@@ -1,10 +1,24 @@
 #!/bin/sh
-# Fits in 40 columns, because some screens start out very small.
+# The first picture: a temple that builds itself from the ground up. It fits in 40 columns and 12 lines, because some
+# screens start out very small. Only the lines from 13 on scroll, so messages can't push the picture away. Linux forgets
+# that when it switches to another kind of screen, which can happen at any moment now, so it's said again every time.
+# It draws in the background with the cursor put back each time, so nothing waits for it.
 [ "$1" = prereqs ] && exit 0
 e=$(printf '\033')
-s="$e[0;33m" w="$e[0;37m" b="$e[0;34m"
-printf '%s\n' "$e[2J$e[H" "" \
-	"       ${s}▄$e[0;36m▐▌${s}▄" \
-	"     ${s}▄██${w}▐▌${s}██▄" \
-	"   ${s}▄████${w}▐▌${s}████▄    $e[0;31mZ $e[0;91mi $e[0;33mg $e[0;32mg $e[0;36mu $e[0;34mr $e[0;35ma $e[0;95mt $e[0;31mO $e[0;91mS" \
-	" ${s}▄██████${w}▐▌${s}██████▄  ${b}is starting ..." "" "" > /dev/console
+s="$e[0;33m" w="$e[0;37m" b="$e[0;34m" r="$e[0;31m" c="$e[0;36m" g="$e[0;90m"
+printf '%s' "$e[2J$e[13r$e[14;1H" > /dev/console
+put() { printf '%s' "${e}7$e[13r$e[$1;${2}H$3${e}8" > /dev/console; }
+{
+	put 9 2 "${g}════════════════════════════════════"
+	put 8 3 "${s}▄██████████████${w}▐▌${s}██████████████▄"; sleep 0.09
+	put 7 6 "${s}▄███████████${w}▐▌${s}███████████▄"; sleep 0.09
+	put 6 9 "${s}▄████████${w}▐▌${s}████████▄"; sleep 0.09
+	put 5 12 "${s}▄█████${w}▐▌${s}█████▄"; sleep 0.09
+	put 4 15 "${s}▄██${w}▐▌${s}██▄"; sleep 0.09
+	put 3 17 "${s}▄${c}▐▌${s}▄"; sleep 0.12
+	put 2 18 "$e[0;93m\\/"; put 2 14 "$e[0;93m─"; put 2 23 "$e[0;93m─"
+	x=10; for l in "31mZ" "91mi" "33mg" "32mg" "36mu" "34mr" "35ma" "95mt" "31mO" "91mS"; do put 11 $x "$e[0;$l"; x=$(( x + 2 )); sleep 0.03; done
+	put 12 13 "${g}2.0  U R U K"
+	mkdir -p /run/ziggurat; : > /run/ziggurat/drawn
+} 2>/dev/null &
+exit 0

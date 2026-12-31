@@ -1,0 +1,3 @@
+go zigui studio /usr/local/share/ziggurat/zs/examples/03-stars.zs; sleep 1; go zigui nisaba /home/user/Notes.txt; sleep 1; type_ "Hello there "; shot s1
+xdotool search --name "Ziggurat Studio" windowactivate; sleep .4; key F5; sleep 1.5; shot s2
+key F5; go zs /usr/local/share/ziggurat/zs/examples/04-paddle.zs; sleep 1; xdotool keydown Left; sleep .5; xdotool keyup Left; shot s3

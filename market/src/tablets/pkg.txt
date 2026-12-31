@@ -1,0 +1,7 @@
+name: tablets
+title: To-do Tablets
+version: 1.0
+kind: app
+icon: nisaba
+run: todo.zs
+about: A short list of what you have to do. Click to tick it off.

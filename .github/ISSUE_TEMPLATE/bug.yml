@@ -1,0 +1,17 @@
+name: Something is broken
+description: An app, the desktop or the start-up does something wrong.
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes: { label: What happened?, description: "What did you do, what did you expect, and what happened instead? A picture helps: PrtSc." }
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes: { label: Version, placeholder: "2.0" }
+  - type: input
+    id: where
+    attributes: { label: Real PC or virtual?, placeholder: "ThinkPad T480 / VirtualBox 7" }
+  - type: textarea
+    id: report
+    attributes: { label: Report.txt, description: "Type `report` in Ziggurat Shell and drag the file from your Home folder in here." }

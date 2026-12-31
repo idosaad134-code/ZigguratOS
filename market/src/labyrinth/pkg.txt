@@ -1,0 +1,7 @@
+name: labyrinth
+title: Labyrinth
+version: 1.0
+kind: game
+icon: utu
+run: maze.zs
+about: Find the way out with only a small lamp. Every maze is new.

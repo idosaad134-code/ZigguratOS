@@ -1,0 +1,40 @@
+#!/bin/bash
+# The wall around the PC (runs as root):  firewall 1|0|start|list|switch PORT
+D=/etc/ziggurat; mkdir -p $D; P=$D/open-ports; touch $P
+build() {
+    local p door= caravan=
+    p=$(paste -sd, $P)
+    [ "$p" ] && door="meta l4proto { tcp, udp } th dport { $p } accept"
+    [ -e /run/ziggurat/caravan ] && caravan='meta l4proto { tcp, udp } th dport 5770 accept'
+    cat <<N
+table inet ziggurat
+flush table inet ziggurat
+table inet ziggurat {
+    chain in {
+        type filter hook input priority 0; policy drop;
+        iif lo accept
+        ct state established,related accept
+        ct state invalid drop
+        meta l4proto { icmp, ipv6-icmp } accept
+        udp sport 67 udp dport 68 accept
+        udp dport 546 accept
+        udp dport 5353 accept
+        $caravan
+        $door
+    }
+    chain forward { type filter hook forward priority 0; policy drop; }
+}
+N
+}
+case $1 in
+start) [ -e $D/no-firewall ] || build | nft -f - ;;
+1) rm -f $D/no-firewall; build | nft -f - ;;
+0) touch $D/no-firewall; nft delete table inet ziggurat 2>/dev/null; exit 0 ;;
+switch)
+    [[ $2 =~ ^[0-9]+$ ]] && [ "$2" -ge 1 ] && [ "$2" -le 65535 ] || exit 1
+    if grep -qx "$2" $P; then sed -i "/^$2\$/d" $P; else echo "$2" >> $P; fi
+    [ -e $D/no-firewall ] || build | nft -f - ;;
+caravan) if [ "$2" = open ]; then mkdir -p /run/ziggurat; touch /run/ziggurat/caravan; else rm -f /run/ziggurat/caravan; fi; [ -e $D/no-firewall ] || build | nft -f - ;;
+list) if [ -s $P ]; then echo "Open: $(paste -sd' ' $P)"; else echo "All closed"; fi ;;
+show) build ;;
+esac

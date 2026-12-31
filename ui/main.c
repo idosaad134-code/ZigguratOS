@@ -1,15 +1,27 @@
 /* One small program holding the whole desktop: zigui <part> */
 #include "z16.h"
 
-int bar_main(int, char **), menu_main(int, char **), apps_main(int, char **), power_main(int, char **), calc_main(int, char **),
-    snake_main(int, char **), wifi_main(int, char **), sound_main(int, char **), wall_main(int, char **);
+#define PARTS X(bar) X(menu) X(apps) X(power) X(calc) X(snake) X(wifi) X(sound) X(desk) X(conf) \
+    X(scribe) X(nisaba) X(pigment) X(seer) X(lyre) X(utu) X(seal) X(studio) X(zs) X(ur) \
+    X(watch) X(control) X(enki) X(market) X(caravan) X(ark) X(welcome) X(keep) \
+    X(notes) X(say) X(saver) X(lock) X(login) X(bye) X(oops) X(ram)
+#define X(n) int n##_main(int, char **);
+PARTS
+#undef X
 
 int main(int argc, char **argv) {
     static const struct { const char *name; int (*run)(int, char **); } parts[] = {
-        { "bar", bar_main }, { "menu", menu_main }, { "apps", apps_main }, { "power", power_main }, { "calc", calc_main },
-        { "snake", snake_main }, { "wifi", wifi_main }, { "sound", sound_main }, { "wall", wall_main } };
+#define X(n) { #n, n##_main },
+        PARTS
+#undef X
+    };
+    const char *me = strrchr(argv[0], '/');
+    me = me ? me + 1 : argv[0];
+    if (!strcmp(me, "zs")) return zs_main(argc, argv);
     for (unsigned i = 0; argc > 1 && i < sizeof parts / sizeof *parts; i++)
         if (!strcmp(argv[1], parts[i].name)) return parts[i].run(argc - 1, argv + 1);
-    fprintf(stderr, "usage: zigui bar|menu|apps|power|calc|snake|wifi|sound|wall\n");
+    fprintf(stderr, "usage: zigui <part>\nparts:");
+    for (unsigned i = 0; i < sizeof parts / sizeof *parts; i++) fprintf(stderr, " %s", parts[i].name);
+    fprintf(stderr, "\n");
     return 2;
 }

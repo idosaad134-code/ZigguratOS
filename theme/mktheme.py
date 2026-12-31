@@ -7,11 +7,16 @@ from PIL import Image, ImageDraw, ImageFont
 here = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(here, '..', 'art'))
 from pixelkit import ICONS, PAL
+from icons2 import ICONS2
+from palettes import THEMES, rgb
+
+ICONS = {**ICONS, **ICONS2}
 
 OUT = sys.argv[1]
 FONT = ImageFont.truetype('/usr/share/fonts/pc/Px_IBM_CGA.ttf', 8)
 BLACK, BLUE, RED, WHITE, YELLOW, DGRAY, LGRAY, PURPLE = 0, 1, 4, 15, 14, 8, 7, 5
 NONE = None
+HBG, HFG, SHADE = 16, 17, 18         # chosen button: background and text; window shadow
 TITLE_H, CELL, SHADOW = 10, 8, 5     # keep the shadow solid: a dotted one means thousands of pieces, and that freezes simple graphics drivers
 
 
@@ -36,7 +41,7 @@ class Pix:
     def shade(self, x, y, w, h):
         for j in range(y, y + h):
             for i in range(x, x + w):
-                self.p[j][i] = BLACK
+                self.p[j][i] = SHADE
 
     def stretch_rows(self, top, bottom):
         """Repeat the first and last glyph rows outward so lines reach the edges."""
@@ -45,26 +50,29 @@ class Pix:
         for j in range(bottom, self.h):
             self.p[j] = list(self.p[bottom - 1])
 
-    def xpm(self, path, s):
+    def xpm(self, path, s, pal=PAL):
         used = sorted({c for r in self.p for c in r if c is not NONE})
-        key = {c: 'abcdefghijklmnop'[c] for c in used}
+        key = {c: 'abcdefghijklmnopqrs'[c] for c in used}
         key[NONE] = ' '
         rows = []
         for r in self.p:
             line = ''.join(key[c] * s for c in r)
             rows += [line] * s
         out = ['/* XPM */', 'static char *x[] = {', '"%d %d %d 1",' % (self.w * s, self.h * s, len(used) + 1), '"  c None",']
-        out += ['"%s c #%02X%02X%02X",' % ((key[c],) + PAL[c]) for c in used]
+        out += ['"%s c #%02X%02X%02X",' % ((key[c],) + tuple(pal[c])) for c in used]
         out += ['"%s"%s' % (l, ',' if i < len(rows) - 1 else '') for i, l in enumerate(rows)] + ['};', '']
         with open(path, 'w') as f:
             f.write('\n'.join(out))
 
 
-def borders(folder, s):
+def borders(folder, s, t):
+    ui = [rgb(h) for h in t['ui']]
+    pal = ui + [rgb(h) for h in t['hi']] + [rgb(t['pic'][0])]
+    hexa = lambda c: '#%02X%02X%02X' % tuple(ui[c])
     os.makedirs(folder, exist_ok=True)
 
     def save(p, name):
-        p.xpm(os.path.join(folder, name + '.xpm'), s)
+        p.xpm(os.path.join(folder, name + '.xpm'), s, pal)
 
     for state, g, edge in (('active', '╔═╗║╚╝', BLUE), ('inactive', '┌─┐│└┘', BLUE)):
         tl, hz, tr, vt, bl, br = g
@@ -105,14 +113,14 @@ def borders(folder, s):
         p.rect(0, 0, CELL, CELL, WHITE)
         p.glyph(bl, 0, 0, edge)
         save(p, 'bottom-left-' + state)
-        p = Pix(CELL + SHADOW, CELL + SHADOW, BLACK)
+        p = Pix(CELL + SHADOW, CELL + SHADOW, SHADE)
         p.rect(0, 0, CELL, CELL, WHITE)
         p.glyph(br, 0, 0, edge)
         save(p, 'bottom-right-' + state)
 
     def btn(name, ch, col):
         for state, fg, bg in (('active', col, WHITE), ('inactive', DGRAY if col != RED else RED, WHITE),
-                              ('prelight', RED, YELLOW), ('pressed', WHITE, RED)):
+                              ('prelight', HFG, HBG), ('pressed', WHITE, RED)):
             p = Pix(CELL * 3, TITLE_H, WHITE)
             p.rect(0, 1, CELL * 3, 8, bg)
             for i, c in enumerate('[' + ch + ']'):
@@ -126,17 +134,15 @@ def borders(folder, s):
     btn('menu', '≡', BLUE)
     with open(os.path.join(folder, 'themerc'), 'w') as f:
         f.write('\n'.join((
-            'active_text_color=#FFFFFF', 'inactive_text_color=#0000AA', 'title_shadow_active=false', 'title_shadow_inactive=false',
+            'active_text_color=' + hexa(WHITE), 'inactive_text_color=' + hexa(BLUE), 'title_shadow_active=false', 'title_shadow_inactive=false',
             'full_width_title=false', 'title_alignment=center', 'title_horizontal_offset=0',
             'title_vertical_offset_active=0', 'title_vertical_offset_inactive=0', 'button_offset=%d' % (CELL * s),
             'button_spacing=0', 'maximized_offset=0', 'show_app_icon=false', '')))
 
 
 def icons(folder):
-    names = {'web': 'ziggurat-web', 'files': 'ziggurat-files', 'terminal': 'ziggurat-terminal', 'editor': 'ziggurat-editor',
-             'calc': 'ziggurat-calc', 'snake': 'ziggurat-snake', 'wifi': 'ziggurat-wifi', 'sound': 'ziggurat-sound',
-             'power': 'ziggurat-power', 'more': 'ziggurat-more'}
-    for key, name in names.items():
+    for key in ICONS:
+        name = 'ziggurat-' + key
         im = Image.new('RGBA', (16, 16), (0, 0, 0, 0))
         for y, row in enumerate(ICONS[key]):
             for x, ch in enumerate(row):
@@ -342,8 +348,13 @@ def cursors(folder):
         f.write('[Icon Theme]\nName=Ziggurat\nInherits=Adwaita\n')
 
 
-for s in (2, 3, 4):
-    borders(os.path.join(OUT, 'usr/share/themes/Ziggurat-%d/xfwm4' % s), s)
+share = os.path.join(OUT, 'usr/local/share/ziggurat')
+os.makedirs(share, exist_ok=True)
+with open(os.path.join(share, 'themes'), 'w') as f:        # for the recolour script
+    for name, t in THEMES.items():
+        f.write(' '.join([name] + t['ui'] + list(t['hi'])) + '\n')
+        for s in (2, 3, 4):
+            borders(os.path.join(OUT, 'usr/share/themes/Ziggurat-%s-%d/xfwm4' % (name, s)), s, t)
 icons(os.path.join(OUT, 'usr/share/icons/hicolor'))
 cursors(os.path.join(OUT, 'usr/share/icons/Ziggurat'))
 print('theme written to', OUT)

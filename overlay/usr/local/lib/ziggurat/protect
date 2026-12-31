@@ -1,0 +1,19 @@
+#!/bin/bash
+# Password protection of the saved files (runs as root):  protect status|on|off|password
+# The work itself happens at the next start, before anything uses the files: see initramfs-tools/scripts/ziggurat.
+S=/run/ziggurat/save
+case $1 in
+status) if [ -e /run/ziggurat/locked ]; then echo On; elif [ -e $S/protect-next ]; then echo "After the next start"; else echo Off; fi ;;
+on)
+    mountpoint -q $S || { echo "Nothing is saved this time, so there is nothing to protect."; exit 1; }
+    used=$(du -sm $S/changes | cut -f1); free=$(df -m --output=avail $S | tail -1)
+    [ "$free" -gt $((used + 200)) ] || { echo "The stick needs $((used + 200)) MB of free space for this, and has $free MB."; exit 1; }
+    touch $S/protect-next; sync ;;
+off) touch $S/unprotect-next; sync ;;
+password)
+    IFS= read -r old; IFS= read -r new
+    f=/run/ziggurat/outer/save.locked; [ -e $f ] || exit 1
+    printf %s "$new" > /run/ziggurat/new-key; chmod 600 /run/ziggurat/new-key
+    printf %s "$old" | cryptsetup luksChangeKey --pbkdf-memory 262144 --key-file - $f /run/ziggurat/new-key; r=$?
+    rm -f /run/ziggurat/new-key; sync; exit $r ;;
+esac

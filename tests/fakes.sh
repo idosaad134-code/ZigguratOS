@@ -11,7 +11,7 @@ case $a in
 82|WPA2|HomeNet
 61|WPA2 WPA3|Neighbor_5G
 44||Cafe-Guest
-38|WPA2|הבית של עידו
+38|WPA2|הבית הכחול
 35|WPA2 802.1X|Office: staff
 12|WPA2|very-long-network-name-from-far-away
 61||

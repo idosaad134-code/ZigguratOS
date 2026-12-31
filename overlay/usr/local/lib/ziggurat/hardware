@@ -1,0 +1,72 @@
+#!/bin/bash
+# What is in this PC and does it work?  One line per part:  kind|name|driver|state   (state: ok, off, bad, none)
+# Used by Watchtower, by Enki and by the "Test this PC" screen at the start.
+one() { cat "$1" 2>/dev/null; }
+clean() { sed -E 's/\((R|TM|r|tm)\)//g; s/ (Corporation|Co\., Ltd\.|Inc\.|Semiconductor|Technologies|Technology|Limited|Ltd\.)//g; s/ Processor$//; s/  +/ /g; s/ \(rev [0-9a-f]+\)//; s/^ //'; }
+line() { printf '%s|%s|%s|%s\n' "$1" "$(clean <<< "$2" | tr '|' '/')" "$3" "$4"; }
+
+pc="$(one /sys/class/dmi/id/sys_vendor) $(one /sys/class/dmi/id/product_name)"; [ "$pc" = " " ] && pc="Unknown PC"
+line pc "$pc" "BIOS $(one /sys/class/dmi/id/bios_version)" ok
+line cpu "$(sed -n 's/^model name[^:]*: //p' /proc/cpuinfo | head -1 | sed 's/ @.*//; s/ [0-9]*-Core//; s/ CPU$//')" "$(nproc) threads" ok
+line memory "$(awk '/MemTotal/ { printf "%.1f GB", $2 / 1048576 }' /proc/meminfo)" "" ok
+
+pci() {     # pci <class prefix> <kind>
+    local d drv
+    for d in /sys/bus/pci/devices/*; do
+        [[ $(one "$d/class") == $1* ]] || continue
+        drv=$(basename "$(readlink "$d/driver" 2>/dev/null)" 2>/dev/null)
+        line "$2" "$(lspci -s "${d##*/}" 2>/dev/null | sed -E 's/^[^ ]+ [^:]*: //')" "${drv:-no driver}" "$([ "$drv" ] && echo ok || echo bad)"
+    done
+}
+pci 0x03 graphics
+if [ "$DISPLAY" ]; then
+    r=$(timeout 3 glxinfo -B 2>/dev/null | sed -n 's/^OpenGL renderer string: //p')
+    s=$(timeout 3 xrandr --current 2>/dev/null | sed -n 's/^\([^ ]*\) connected.* \([0-9]*x[0-9]*\)+.*/\2 on \1/p' | paste -sd, | sed 's/,/, /g')
+    [ "$s" ] && line screen "$s" "$r" ok
+else
+    for c in /sys/class/drm/card*-*; do [ "$(one "$c/status")" = connected ] && line screen "$(head -1 "$c/modes" 2>/dev/null) on ${c#*card?-}" "" ok; done
+fi
+pci 0x04 sound
+for c in /sys/class/sound/card[0-9]*; do        # headsets, webcams, and the sound chip of many new mainboards
+    path=$(readlink -f "$c/device")
+    [[ $path == */usb[0-9]* ]] && line sound "$(n=$(one "${path%/*}/product"); echo "${n:-USB sound}")" "USB, $(basename "$(readlink "$c/device/driver")")" ok
+done
+[ -e /sys/class/sound/card0 ] || grep -qs '^0x04' /sys/bus/pci/devices/*/class || line sound "No sound device found" "" none
+wifi=0 cable=0
+for n in /sys/class/net/*; do
+    [ -e "$n/device" ] || continue
+    drv=$(basename "$(readlink "$n/device/driver" 2>/dev/null)")
+    path=$(readlink -f "$n/device")
+    slot=$(grep -oE '[0-9a-f]{4}:[0-9a-f]{2}:[0-9a-f]{2}\.[0-9]' <<< "$path" | tail -1)
+    if [[ $path == */usb[0-9]* ]]; then name=$(one "${path%/*}/product"); name=${name:-USB network}; elif [ "$slot" ]; then name=$(lspci -s "$slot" 2>/dev/null | head -1 | sed -E 's/^[^ ]+ [^:]*: //'); else name="Network ($drv)"; fi
+    up=$(one "$n/operstate"); state=off; [ "$up" = up ] && state=ok
+    if [ -d "$n/wireless" ] || [ -d "$n/phy80211" ]; then line wifi "${name:-WiFi}" "$drv, $([ $state = ok ] && echo connected || echo 'not connected')" ok; wifi=1
+    else line cable "${name:-Network}" "$drv, $([ $state = ok ] && echo connected || echo 'no cable')" "$state"; cable=1; fi
+done
+# network cards that no driver took
+for d in /sys/bus/pci/devices/*; do
+    [[ $(one "$d/class") == 0x02* ]] && [ ! -e "$d/driver" ] && { line wifi "$(lspci -s "${d##*/}" | sed -E 's/^[^ ]+ [^:]*: //')" "no driver" bad; wifi=1; }
+done
+[ $wifi = 0 ] && line wifi "No WiFi card found" "" none
+[ $cable = 0 ] && line cable "No network socket found" "" none
+bt=none; for b in /sys/class/bluetooth/hci*; do [ -e "$b" ] && bt=ok; done
+[ $bt = ok ] && line bluetooth "Bluetooth" "$(basename "$(readlink /sys/class/bluetooth/hci0/device/driver 2>/dev/null)")" ok
+for v in /sys/class/video4linux/video*; do [ -e "$v" ] || continue; [ "$(one "$v/index")" = 0 ] && line camera "$(one "$v/name" | sed 's/: .*//')" "" ok; done
+for b in /sys/class/power_supply/*; do
+    [ "$(one "$b/type")" = Battery ] && [ "$(one "$b/scope")" != Device ] || continue        # a wireless mouse has a battery too
+    full=$(one "$b/energy_full"); new=$(one "$b/energy_full_design"); [ "$full" ] || { full=$(one "$b/charge_full"); new=$(one "$b/charge_full_design"); }
+    line battery "$(one "$b/capacity")% charged, $(one "$b/status")" "${new:+$((full * 100 / new))% of its first strength}$([ "$(one "$b/cycle_count")" -gt 0 ] 2>/dev/null && echo ", $(one "$b/cycle_count") charges")" ok
+done
+me=$(cat /run/ziggurat/disk 2>/dev/null)
+for d in /sys/block/*; do
+    n=${d##*/}; case $n in sd*|nvme*|vd*|hd*|mmcblk*) ;; *) continue ;; esac; [[ $n == *boot* ]] && continue
+    size=$(awk '{ printf ($1 > 1953125000 ? "%.1f TB" : "%.0f GB"), $1 * 512 / ($1 > 1953125000 ? 1e12 : 1e9) }' "$d/size")
+    [ "$size" = "0 GB" ] && continue
+    note="read only: ZigguratOS doesn't change it"; [ "$(one "$d/ro")" = 0 ] && note="can be written"; [ "$n" = "$me" ] && note="ZigguratOS runs from this one"
+    line disk "$(one "$d/device/model" | sed 's/ *$//') $size" "$note" ok
+done
+sb=$(od -An -tu1 -j4 -N1 /sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c 2>/dev/null | tr -d ' ')
+if [ -d /sys/firmware/efi ]; then line start "UEFI, Secure Boot $([ "$sb" = 1 ] && echo on || echo off)" "" ok; else line start "BIOS (older PC)" "" ok; fi
+t=$(for h in /sys/class/hwmon/hwmon*; do case $(one "$h/name") in k10temp|coretemp|zenpower|cpu_thermal|acpitz) one "$h/temp1_input" ;; esac; done | sort -n | tail -1)
+[ "$t" ] && line heat "$((t / 1000)) °C processor" "" "$([ "$t" -gt 95000 ] && echo bad || echo ok)"
+exit 0

@@ -1,0 +1,6 @@
+#!/bin/bash
+# ziggurat-eject ~/USB/PHOTOS     makes a USB stick safe to pull out
+dev=$(findmnt -no SOURCE "$1") || exit 1
+sync
+if sudo -n systemctl stop "usb-disk@${dev#/dev/}.service" && ! findmnt "$1" >/dev/null; then zigui say "USB stick" "${1##*/} can be pulled out now." usb
+else zigui say "USB stick" "${1##*/} is still in use. Close its files first." usb; fi

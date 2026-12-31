@@ -2,13 +2,19 @@ desktop-image: "back.png"
 desktop-image-scale-method: "crop"
 desktop-color: "#0000AA"
 terminal-font: "GNU Unifont Regular 16"
+terminal-box: "box_*.png"
+terminal-border: "8"
+terminal-left: "50%-330"
+terminal-top: "44%"
+terminal-width: "660"
+terminal-height: "76"
 title-text: ""
 
 + boot_menu {
   left = 50%-330
-  top = 32%
+  top = 29%
   width = 660
-  height = 246
+  height = 306
   item_font = "GNU Unifont Regular 16"
   selected_item_font = "GNU Unifont Regular 16"
   item_color = "#0000AA"
@@ -23,7 +29,7 @@ title-text: ""
 + label {
   id = "__timeout__"
   left = 50%-330
-  top = 32%-30
+  top = 29%-30
   width = 660
   align = "center"
   font = "GNU Unifont Regular 16"

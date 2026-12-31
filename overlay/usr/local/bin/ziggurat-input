@@ -1,0 +1,12 @@
+#!/bin/bash
+# Gives the mouse, touchpad, keyboard and "warm light" settings to the screen program.
+get() { zigui conf get "$1" "$2"; }
+speed=$(get mouse-speed 0) tap=$(get tap 1) nat=$(get natural 0) left=$(get left-hand 0) rep=$(get repeat '300 40') warm=$(get warm 0)
+while read -r id; do
+    p() { xinput set-prop "$id" "$1" "${@:2}" 2>/dev/null; }
+    p 'libinput Accel Speed' "$speed"; p 'libinput Tapping Enabled' "$tap"; p 'libinput Natural Scrolling Enabled' "$nat"; p 'libinput Left Handed Enabled' "$left"
+done < <(xinput list --id-only 2>/dev/null | grep -oE '[0-9]+')
+if [ "$rep" = off ]; then xset r off; else xset r on; xset r rate $rep; fi
+case $warm in 1) g=1:0.9:0.75 ;; 2) g=1:0.8:0.55 ;; *) g=1:1:1 ;; esac
+for o in $(xrandr --current | sed -n 's/^\([^ ]*\) connected.*/\1/p'); do xrandr --output "$o" --gamma $g 2>/dev/null; done
+exit 0

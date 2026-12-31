@@ -15,7 +15,7 @@ if v.wait_shell(80) and v.wait_desktop():
     time.sleep(2); v.shot('d2-desktop')
     v.sh('cat /run/ziggurat/disk /run/ziggurat/nosave; findmnt -no SOURCE,FSTYPE,SIZE /run/ziggurat/save; ls -la /run/ziggurat/medium/ziggurat; systemctl --failed --no-legend')
     v.user('echo kept > ~/Documents/fat-test.txt; sync')
-    v.sh('systemctl reboot', timeout=1, quiet=True); time.sleep(12); v.key('ret')
+    v.buf = ''; v.sh('systemctl reboot', timeout=1, quiet=True); v.again()
     if v.wait_shell(80):
         v.sh('cat /home/user/Documents/fat-test.txt; cat /run/ziggurat/nosave')
 v.stop()

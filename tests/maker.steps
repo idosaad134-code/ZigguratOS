@@ -1,0 +1,4 @@
+mkdir -p $R/tmp/uu; go zigui ur; sleep 1.5; wshot u1 "Ur Maker"; at "Ur Maker" 60 10; sleep .5; at "Ur Maker" 40 60; at "Ur Maker" 300 60; sleep .4; wshot u2 "Ur Maker"; at "Ur Maker" 110 10; sleep .5; wshot u3 "Ur Maker"; key F5; sleep 2; wshot u4 "Up the Temple"
+key space; sleep .5; xdotool keydown Right; sleep 1.2; xdotool keydown Up; sleep .5; xdotool keyup Up; sleep .6; wshot u5 "Up the Temple"; xdotool keydown Up; sleep .6; xdotool keyup Up; xdotool keyup Right; sleep .4; wshot u6 "Up the Temple"
+go zigui caravan; sleep 2; wshot u7 Caravan
+go zigui ark; sleep 1.5; wshot u8 Ark

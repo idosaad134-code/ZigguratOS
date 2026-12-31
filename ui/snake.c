@@ -56,7 +56,7 @@ static void step(void) {
 
 static void centre(int y, const char *t, int fg) {
     int w = ulen(t) * 8;
-    rect((zg->w - w) / 2 - 6, y - 4, w + 12, 16, BLACK);
+    rect((zg->w - w) / 2 - 6, y - 4, w + 12, 16, PIC(BLACK));
     frame((zg->w - w) / 2 - 6, y - 4, w + 12, 16, fg);
     text((zg->w - w) / 2, y, t, fg, CLEAR);
 }
@@ -76,30 +76,30 @@ int snake_main(int argc, char **argv) {
     int shown = -1;
     for (;;) {
         ui = &e;
-        rect(0, 0, zg->w, zg->h, BLACK);
-        for (int y = 0; y < CH; y++) for (int x = 0; x < CW; x++) pset(x * 8 + 4, y * 8 + 4, DGRAY);
+        rect(0, 0, zg->w, zg->h, PIC(BLACK));
+        for (int y = 0; y < CH; y++) for (int x = 0; x < CW; x++) pset(x * 8 + 4, y * 8 + 4, PIC(DGRAY));
         for (int i = len - 1; i > 0; i--) {
-            rect(s[i].x * 8, s[i].y * 8, 8, 8, GREEN);
-            rect(s[i].x * 8 + 1, s[i].y * 8 + 1, 6, 6, dead ? DGRAY : i & 1 ? YELLOW : LGREEN);
+            rect(s[i].x * 8, s[i].y * 8, 8, 8, PIC(GREEN));
+            rect(s[i].x * 8 + 1, s[i].y * 8 + 1, 6, 6, dead ? PIC(DGRAY) : i & 1 ? PIC(YELLOW) : PIC(LGREEN));
         }
         int hx = s[0].x * 8, hy = s[0].y * 8;
-        rect(hx - 1, hy - 1, 10, 10, dead ? LRED : LGREEN);
-        if (dir & 1) { rect(hx + (dir == 1 ? 5 : 1), hy + 1, 2, 2, BLACK); rect(hx + (dir == 1 ? 5 : 1), hy + 5, 2, 2, BLACK); }
-        else { rect(hx + 1, hy + (dir == 2 ? 5 : 1), 2, 2, BLACK); rect(hx + 5, hy + (dir == 2 ? 5 : 1), 2, 2, BLACK); }
-        if (!dead) rect(hx + 3 + DX[dir] * 6, hy + 3 + DY[dir] * 6, 2, 2, LRED);
+        rect(hx - 1, hy - 1, 10, 10, dead ? PIC(LRED) : PIC(LGREEN));
+        if (dir & 1) { rect(hx + (dir == 1 ? 5 : 1), hy + 1, 2, 2, PIC(BLACK)); rect(hx + (dir == 1 ? 5 : 1), hy + 5, 2, 2, PIC(BLACK)); }
+        else { rect(hx + 1, hy + (dir == 2 ? 5 : 1), 2, 2, PIC(BLACK)); rect(hx + 5, hy + (dir == 2 ? 5 : 1), 2, 2, PIC(BLACK)); }
+        if (!dead) rect(hx + 3 + DX[dir] * 6, hy + 3 + DY[dir] * 6, 2, 2, PIC(LRED));
         int fx = food.x * 8, fy = food.y * 8;
-        rect(fx + 1, fy + 1, 6, 6, RED);
-        rect(fx, fy + 2, 8, 4, RED);
-        rect(fx + 2, fy + 2, 2, 2, LRED);
-        rect(fx + 4, fy - 1, 2, 2, GREEN);
-        rect(0, CH * 8, zg->w, 12, BLUE);
+        rect(fx + 1, fy + 1, 6, 6, PIC(RED));
+        rect(fx, fy + 2, 8, 4, PIC(RED));
+        rect(fx + 2, fy + 2, 2, 2, PIC(LRED));
+        rect(fx + 4, fy - 1, 2, 2, PIC(GREEN));
+        rect(0, CH * 8, zg->w, 12, PIC(BLUE));
         snprintf(b, sizeof b, "Score %d", score);
-        text(4, CH * 8 + 2, b, WHITE, CLEAR);
+        text(4, CH * 8 + 2, b, PIC(WHITE), CLEAR);
         snprintf(b, sizeof b, "Best %d", best);
-        text(zg->w - 4 - ulen(b) * 8, CH * 8 + 2, b, YELLOW, CLEAR);
-        if (dead) { centre(52, "The snake crashed!", LRED); centre(76, "Space: play again", WHITE); }
-        else if (paused) centre(64, "Paused", YELLOW);
-        else if (!started) { centre(28, "Arrows to steer", WHITE); }
+        text(zg->w - 4 - ulen(b) * 8, CH * 8 + 2, b, PIC(YELLOW), CLEAR);
+        if (dead) { centre(52, "The snake crashed!", PIC(LRED)); centre(76, "Space: play again", PIC(WHITE)); }
+        else if (paused) centre(64, "Paused", PIC(YELLOW));
+        else if (!started) { centre(28, "Arrows to steer", PIC(WHITE)); }
         z_present(v);
         if (shown != score) { snprintf(b, sizeof b, "Snake  Score %d", score); z_title(v, b); shown = score; }
 

@@ -4,20 +4,17 @@ exec 2>&1
 # Two graphics chips, and the monitor is on the one that isn't in charge? Then switch that monitor on.
 xrandr --current | grep -qE ' connected (primary )?[0-9]+x[0-9]+\+' || { echo "no monitor lit yet, trying all outputs"; xrandr --auto; sleep 1; }
 xrandr --listproviders; xrandr --current | grep -E '^Screen| connected'
-size=$(xrandr --current | sed -n 's/^Screen 0:.* current [0-9]* x \([0-9]*\),.*/\1/p')
-prim=$(xrandr --current | sed -n 's/^[^ ]* connected primary [0-9]*x\([0-9]*\)+.*/\1/p')
-h=${prim:-${size:-1080}}
-s=$(( (h + 270) / 540 ))
-[ $s -lt 2 ] && s=2
-[ $s -gt 4 ] && s=4
-dpi=96; [ $s = 3 ] && dpi=120; [ $s = 4 ] && dpi=192
+# this person may always open windows, also after the computer got another name
+xhost +si:localuser:"$(id -un)" >/dev/null
+s=$(ziggurat-screen start)
+dpi=96; [ "$s" = 3 ] && dpi=120; [ "$s" = 4 ] && dpi=192
 export ZIG_SCALE=$s ZIG_KEYBOARDS XCURSOR_THEME=Ziggurat XCURSOR_SIZE=$((16 * s)) XDG_CURRENT_DESKTOP=Ziggurat
 export GTK_THEME=Ziggurat NO_AT_BRIDGE=1 MOZ_LEGACY_PROFILES=1
 ZIG_KEYBOARDS=$(cat ~/.config/keyboards 2>/dev/null || cat /etc/ziggurat-keyboards 2>/dev/null || echo us)
 
+mkdir -p ~/.config/ziggurat ~/Desktop
 setxkbmap -layout "$ZIG_KEYBOARDS" -option '' -option grp:alt_shift_toggle
-xset r rate 300 40; xset b off; xset s 1800; xset dpms 1800 1800 1800
-sed -e "s/@PX@/$((8 * s))/g" -e "s/@PAD@/$((3 * s))/g" -e "s/@CUR@/$((16 * s))/g" -e "s/@DPI@/$dpi/g" /usr/local/share/ziggurat/Xresources | xrdb -nocpp -merge -
+xset b off; ziggurat-idle; ziggurat-input
 mkdir -p ~/.config/gtk-3.0
 cat > ~/.config/gtk-3.0/settings.ini <<GTK
 [Settings]
@@ -29,19 +26,17 @@ gtk-enable-animations=0
 GTK
 dbus-update-activation-environment --systemd DISPLAY XAUTHORITY XCURSOR_THEME XCURSOR_SIZE XDG_CURRENT_DESKTOP GTK_THEME ZIG_SCALE MOZ_LEGACY_PROFILES >/dev/null 2>&1
 
-# Firefox: the size that gives whole pixels for the pixel font on this screen
-fs=$(awk -v s=$s -v d=$dpi 'BEGIN{printf "%.2f", 8*s*96/d}')
-for f in ~/.mozilla/firefox/ziggurat/chrome/userChrome.css; do
-    mkdir -p "${f%/*}"; sed "s/@FS@/$fs/g" /usr/local/share/ziggurat/userChrome.css > "$f"
-done
-
-zigui wall
+ziggurat-theme
 xsetroot -cursor_name left_ptr
-xfconf-query -c xfwm4 -p /general/theme -n -t string -s "Ziggurat-$s"
-xfconf-query -c xfwm4 -p /general/title_font -n -t string -s "Px IBM CGA $((8 * s))px"
 
-( while :; do zigui bar; [ $? = 3 ] && zigui wall; sleep 0.3; done ) &
-( sleep 1; terminal ) &
-# No connection yet? Then the first thing you'll want is the WiFi window.
-( sleep 9; if ! nmcli -t -f STATE general 2>/dev/null | grep -q '^connected' && nmcli -t -f TYPE dev 2>/dev/null | grep -q '^wifi$'; then zigui wifi; fi ) &
+( while :; do zigui desk; [ $? = 3 ] || sleep 0.3; done ) &
+( while :; do zigui bar; [ $? = 3 ] || sleep 0.3; done ) &
+( while :; do zigui notes; sleep 0.5; done ) &
+( while ! pactl info >/dev/null 2>&1 && [ $((++n)) -lt 20 ]; do sleep 0.5; done; zsound start ) &
+if [ -e ~/.config/ziggurat-setup-done ]; then [ "$(zigui conf get open-shell 1)" = 1 ] && ( sleep 1; terminal ) &
+else ( sleep 1.2; zigui welcome ) & fi
+# No connection? Say so, without opening a window that would catch what somebody is typing.
+( sleep 14; if [ -e ~/.config/ziggurat-setup-done ] && ! nmcli -t -f STATE general 2>/dev/null | grep -q '^connected' && nmcli -t -f TYPE dev 2>/dev/null | grep -q '^wifi$'; then zigui say "No internet yet" "Click Offline in the top line and pick your WiFi." wifi; fi ) &
+ziggurat-update loop >/dev/null 2>&1 &
+[ -x ~/.config/ziggurat/autostart ] && ~/.config/ziggurat/autostart &
 while :; do GTK_THEME=ZigguratPixel xfwm4 --compositor=off; sleep 0.5; done

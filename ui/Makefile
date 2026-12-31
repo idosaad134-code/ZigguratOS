@@ -1,7 +1,14 @@
 OUT ?= zigui
-SRC = main.c z16.c bar.c menu.c calc.c snake.c wifi.c sound.c wall.c
-CFLAGS ?= -O2 -g -Wall -Wextra -Wno-format-truncation -Wno-stringop-truncation
-$(OUT): $(SRC) z16.h font.h icons.h
-	gcc -D_GNU_SOURCE $(CFLAGS) -o $@ $(SRC) -lX11 -lXext -lXrandr -lpthread -lm
-font.h icons.h: mkfont.py ../art/pixelkit.py
+SRC = $(wildcard *.c)
+OBJ = $(SRC:%.c=$(OUT).o/%.o)
+CFLAGS ?= -O2 -g -Wall -Wextra
+WARN = -Wno-format-truncation -Wno-stringop-truncation -Wno-missing-field-initializers -Wno-misleading-indentation -Wno-dangling-pointer
+INC = $(shell pkg-config --cflags dbus-1 imlib2)
+LIBS = -lX11 -lXext -lXrandr -lXss -lXtst -lxkbcommon -lImlib2 -ldbus-1 -lpam -lpthread -lm
+$(OUT): $(OBJ)
+	gcc $(CFLAGS) -o $@ $(OBJ) $(LIBS) $(LDEXTRA)
+$(OUT).o/%.o: %.c z16.h font.h icons.h themes.h
+	@mkdir -p $(OUT).o
+	gcc -c -D_GNU_SOURCE $(CFLAGS) $(WARN) $(INC) -o $@ $<
+font.h icons.h themes.h &: mkfont.py ../art/pixelkit.py ../art/icons2.py ../art/uruk.py ../theme/palettes.py
 	python3 mkfont.py

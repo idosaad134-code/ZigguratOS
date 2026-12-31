@@ -1,2 +1,2 @@
 # needs fakes offline
-sleep 4; echo "early: $(xdotool search --name "^WiFi$" | wc -l) WiFi windows"; sleep 5; echo "after 14 s: $(xdotool search --name "^WiFi$" | wc -l) WiFi windows"; shot auto-wifi
+sleep 16; echo "WiFi windows: $(xdotool search --name "^WiFi$" | wc -l), messages: $(cat $R/home/user/.local/share/ziggurat/messages)"; shot auto-wifi

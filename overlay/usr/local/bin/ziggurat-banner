@@ -5,8 +5,8 @@ for ((i = 0; i < ${#name}; i++)); do title+=$'\e['${cols[i]}m${name:i:1}' '; don
 s=$'\e[33m' d=$'\e[90m' w=$'\e[37m' b=$'\e[34m' r=$'\e[31m'
 printf '\n'
 printf '       %s▄%s▐▌%s▄         %s\n' "$s" $'\e[36m' "$s" "$title"
-printf '     %s▄██%s▐▌%s██▄       %sVersion 1.0, Linux inside.\n' "$s" "$w" "$s" "$d"
+printf '     %s▄██%s▐▌%s██▄       %s2.0 Uruk. Linux inside.\n' "$s" "$w" "$s" "$d"
 printf '   %s▄████%s▐▌%s████▄     %sType %shelp%s for the commands,\n' "$s" "$w" "$s" "$b" "$r" "$b"
 printf ' %s▄██████%s▐▌%s██████▄   %sor press the %sWin%s key for the menu.\e[0m\n\n' "$s" "$w" "$s" "$b" "$r" "$b"
 if [ -e /run/ziggurat/nosave ]; then printf ' \e[31mNothing is saved this time: %s.\e[0m\n\n' "$(cat /run/ziggurat/nosave)"; fi
-if [ ! -e ~/.config/ziggurat-setup-done ]; then printf ' First time here? Type \e[31msetup\e[34m to choose your time zone and keyboard.\e[0m\n\n'; fi
+if [ ! -e ~/.config/ziggurat-setup-done ]; then printf ' First time here? Type \e[31mzigui welcome\e[34m for a short tour.\e[0m\n\n'; fi

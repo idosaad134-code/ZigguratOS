@@ -1,0 +1,4 @@
+#%PAM-1.0
+# For the lock screen: only checks the password.
+auth include common-auth
+account include common-account

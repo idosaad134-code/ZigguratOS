@@ -1,0 +1,22 @@
+#!/bin/bash
+# The kernel calls this when a program crashes:  crashed PID UID SIGNAL NAME
+export PATH=/usr/local/bin:/usr/sbin:/usr/bin          # the kernel gives it an empty environment
+pid=$1 uid=$2 sig=$3 name=$4
+cmd=$(tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null); cmd=${cmd% }
+printf '%s  %s (process %s, signal %s): %s\n' "$(date '+%F %T')" "$name" "$pid" "$sig" "${cmd:0:300}" >> /var/log/ziggurat-crashes
+[ "$(stat -c%s /var/log/ziggurat-crashes)" -gt 200000 ] && sed -i 1,500d /var/log/ziggurat-crashes
+[ "$uid" -ge 1000 ] 2>/dev/null || exit 0
+# parts that come back by themselves, and Firefox, which has its own message
+case $cmd in "zigui bar"*|"zigui desk"*|"zigui notes"*|"zigui oops"*|"zigui say"*|*xfwm4*|*firefox*|*crashhelper*) exit 0 ;; esac
+env=$(tr '\0' '\n' < "/proc/$pid/environ" 2>/dev/null); get() { sed -n "s/^$1=//p" <<< "$env" | head -1; }
+d=$(get DISPLAY); [ "$d" ] || exit 0
+pgrep -u "$uid" -f '^zigui oops' >/dev/null && exit 0                # one window is enough
+title=$name; again=
+case $cmd in
+    zigui\ *) p=${cmd#zigui }; p=${p%% *}; title=${p^}; again=$cmd ;;
+    zs\ *) title=$(basename "${cmd#zs }") ;;
+    mpv*) title="The video player" ;;
+esac
+# in the background: the broken program stays on the screen until this script has ended
+setsid runuser -u "$(id -un "$uid")" -- env DISPLAY="$d" XAUTHORITY="$(get XAUTHORITY)" HOME="$(get HOME)" XDG_RUNTIME_DIR="$(get XDG_RUNTIME_DIR)" DBUS_SESSION_BUS_ADDRESS="$(get DBUS_SESSION_BUS_ADDRESS)" PATH=/usr/local/bin:/usr/bin:/bin timeout 600 zigui oops "$title" "$sig" "$again" </dev/null >/dev/null 2>&1 &
+exit 0

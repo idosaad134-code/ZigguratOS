@@ -1,0 +1,20 @@
+#!/usr/bin/perl
+# recolour <theme> < file > file     swaps the 16 VGA colours in a style sheet for the ones of a theme
+use strict;
+my @vga = qw(000000 0000AA 00AA00 00AAAA AA0000 AA00AA AA5500 AAAAAA 555555 5555FF 55FF55 55FFFF FF5555 FF55FF FFFF55 FFFFFF);
+my ($want, @c) = ($ARGV[0] // 'temple');
+open my $f, '<', '/usr/local/share/ziggurat/themes' or die;
+while (<$f>) { my ($n, @v) = split; @c = @v if $n eq $want || (!@c && $n eq 'temple'); }
+my %m; @m{@vga} = @c[0 .. 15];
+my ($hibg, $hifg) = @c[16, 17];
+$m{'FFFF55'} = $hibg;
+sub six { my $h = uc shift; $h =~ s/(.)/$1$1/g if length $h == 3; $h }
+sub swap { my $s = shift; $s =~ s/#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{3})\b/my $h = six($1); '#' . ($m{$h} \/\/ $h)/ge; $s }
+local $/; my $t = <STDIN>;
+# where something sits on the highlight colour, its text has to change with it
+$t =~ s/(\{[^{}]*background(?:-color)?:\s*)(#ffff55|#ff5)\b([^{}]*\})/my ($a, $y, $b) = ($1, $2, $3); $b =~ s{(?<![-\w])color:\s*#[0-9A-Fa-f]{3,6}}{color: #\@HI\@}g; "$a$y$b"/gie;
+$t =~ s/(highlight(?:Text)?-?color\w*:\s*)#(?:a00|aa0000)\b/$1#\@HI\@/gi;
+$t =~ s/(highlightTextColor:\s*)#AA0000/$1#\@HI\@/g;
+$t = swap($t);
+$t =~ s/\@HI\@/$hifg/g;           # last, so that it isn't swapped again
+print $t;

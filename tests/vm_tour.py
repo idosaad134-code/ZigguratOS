@@ -1,76 +1,50 @@
-# Takes the pictures for the project page from the running system.   ONLY=desktop takes just the main one.
-import re as _re
-from PIL import Image
-OUT = '/src/docs/images/'
-v = VM('tour', mem=2700, extra=['-audiodev', 'none,id=snd2', '-device', 'intel-hda', '-device', 'hda-duplex,audiodev=snd2'])
-
-
-def save(name, *titles, margin=56, box=None):
-    """The whole screen, or just the named windows with some background around them."""
-    im = Image.open(v.shot('tour')).convert('RGB')
-    if box:
-        im = im.crop(box)
-    if titles:
-        boxes = []
-        for t in titles:
-            o = v.user("xwininfo -name '%s'" % t, quiet=True)
-            n = [int(_re.search(k + r':\s*(-?\d+)', o).group(1)) for k in ('Absolute upper-left X', 'Absolute upper-left Y', 'Width', 'Height')]
-            boxes.append((n[0] - 16, n[1] - 20, n[0] + n[2] + 26, n[1] + n[3] + 26))
-        x0, y0 = min(b[0] for b in boxes) - margin, min(b[1] for b in boxes) - margin
-        x1, y1 = max(b[2] for b in boxes) + margin, max(b[3] for b in boxes) + margin
-        im = im.crop((max(0, x0), max(0, y0), min(1920, x1), min(1080, y1)))
-    if len(im.getcolors(1 << 24)) <= 256:            # the desktop alone has few colours; websites and videos keep all of theirs
-        im = im.quantize(256, dither=Image.Dither.NONE)
-    im.save(OUT + name + '.png', optimize=True)
-    v.say('saved', name, im.size)
-
-
-def slow(t):
-    for ch in t:
-        v.type(ch)
-        time.sleep(0.09)
-
-
-for _ in range(60):                      # the boot menu, as soon as it is there
-    im = Image.open(v.shot('tour')).convert('RGB')
-    if im.size == (1920, 1080) and im.getpixel((740, 402)) == (255, 255, 85):
-        break
-    time.sleep(0.3)
-save('boot-menu'); v.key('ret'); time.sleep(3.2); save('first-start', box=(0, 0, 1280, 720))
-CODE = """#include <stdio.h>
-
-/* Counts the steps of the temple. */
-int main(void)
-{
-    int steps = 0;
-
-    for (int tier = 1; tier <= 6; tier++)
-        steps += tier * 8;
-
-    printf("%d steps to the top.\\n", steps);
-    return 0;
-}
-"""
+# Takes the pictures for the project page.   SHOT=desk, apps, more or start
+part = os.environ.get('SHOT', 'desk')
+v = VM('tour-' + part, mem=2300)
+time.sleep(5)
+if part == 'start':
+    from PIL import Image
+    while time.time() - v.t0 < 20:                      # until the yellow line of the menu is there
+        if (255, 255, 85) in [c for n, c in Image.open(v.shot('p-boot-menu')).convert('RGB').crop((600, 300, 1300, 700)).getcolors(1 << 20) if n > 5000]: break
+        time.sleep(0.4)
+time.sleep(1); v.key('ret')
+if part == 'start':
+    for i in range(16): time.sleep(0.35); v.shot('p-start-%02d' % i)
 if v.wait_shell() and v.wait_desktop():
-    time.sleep(3.5)
-    v.sh('timedatectl set-timezone Europe/London; cd /home/user; touch .config/ziggurat-setup-done; echo %s | base64 -d > Documents/temple.c; '
-         'printf "bread\\nmilk\\nfloppy disks\\n" > Documents/shopping.txt; cp /usr/local/share/ziggurat/test.wav Music/evening.wav; chown -R user:user .; pkill xterm'
-         % base64.b64encode(CODE.encode()).decode(), quiet=True)
-    time.sleep(1); v.mouse(1880, 1000, click=False)
-    v.sh('apt-get update >/dev/null 2>&1; apt-get install -y --no-install-recommends wmctrl 2>&1 | tail -1', timeout=60)     # only here, to arrange the last picture
-    if os.environ.get('ONLY') != 'desktop':
-        v.user('ZIG_WINDOW=1 files ~ ~/Documents >/dev/null 2>&1 & sleep 2', quiet=True); v.key('down', 'down'); time.sleep(0.5); save('files', 'Files'); v.key('f10'); time.sleep(0.8)
-        v.user('ZIG_WINDOW=1 edit ~/Documents/temple.c >/dev/null 2>&1 & sleep 2', quiet=True); v.key('down', 'down', 'down'); time.sleep(0.5); save('editor', 'Text editor'); v.key('ctrl+q'); time.sleep(0.8)
-        v.user('zigui sound & sleep 2.5', quiet=True); save('sound', 'Sound'); v.key('esc'); time.sleep(0.6)
-        v.user('zigui calc & sleep 1.2', quiet=True); slow('200+10%\n'); time.sleep(0.3); slow('1920*1080\n'); time.sleep(0.4)
-        v.user('zigui snake & sleep 1.2', quiet=True); v.key('right'); time.sleep(0.8); v.key('down'); time.sleep(0.5); v.key('right'); time.sleep(0.4); v.key('up'); time.sleep(0.3); save('games', 'Calculator', 'Snake  Score 0')
-        v.sh('pkill -f "zigui snake"; pkill -f "zigui calc"', quiet=True); time.sleep(0.6)
-        v.user('web "https://en.wikipedia.org/wiki/Ziggurat" & sleep 9', quiet=True); v.key('meta_l+up'); time.sleep(2); save('web'); v.sh('pkill firefox', quiet=True)
-        for _ in range(20):
-            time.sleep(0.5)
-            if v.sh('pgrep firefox >/dev/null || echo gone', quiet=True) == 'gone': break
-    v.user('terminal & sleep 2', quiet=True); slow('dir\n'); time.sleep(0.6); slow('calc 1920*1080\n'); time.sleep(0.6)
-    v.user('web "https://www.youtube.com/watch?v=aqz-KE-bpKQ&persist_gl=1&gl=US&persist_hl=1&hl=en" & sleep 0.2', quiet=True); time.sleep(13); v.key('k'); time.sleep(1.5); v.key('t'); time.sleep(15)
-    v.user('zigui snake & sleep 1; wmctrl -r "Snake  Score 0" -e 0,1424,650,-1,-1', quiet=True); v.mouse(1330, 560, click=False); time.sleep(0.3)
-    v.key('right'); time.sleep(0.5); v.key('up'); time.sleep(0.35); v.key('right'); v.key('meta_l'); time.sleep(0.75); save('desktop')
+    if part == 'start': time.sleep(5); v.shot('p-welcome')
+    v.ready(); v.user('mkdir -p ~/Documents/programs; cp /usr/local/share/ziggurat/zs/examples/* ~/Documents/programs/; mkdir -p ~/Documents/School ~/Pictures/Holiday', quiet=True)
+    v.plug('PHOTOS', [('/src/docs/images/gate.png', 'gate.png')]); v.user('cp ~/USB/PHOTOS/gate.png ~/Pictures/', quiet=True)
+    if part == 'desk':
+        v.user('zigui conf set theme babylon', quiet=True); time.sleep(2)
+        v.user('zigui studio ~/Documents/programs/03-stars.zs & sleep 1.5', quiet=True); v.put('Ziggurat Studio  03-stars.zs', 216, 34, 900, 560); v.key('f5'); time.sleep(1.5); v.put('Stars', 40, 0); v.put('Stars', 420, 640, 640, 400)
+        v.user('zigui watch & sleep 1', quiet=True); v.put('Watchtower', 1140, 560, 736, 440)
+        v.user('zigui pigment ~/Pictures/gate.png & sleep 1.5', quiet=True); v.put('Pigment  gate.png', 1160, 34, 720, 500); time.sleep(14)
+        v.user('zigui say "USB stick" "PHOTOS is on the desktop and in Scribe." usb', quiet=True)
+        v.mouse(206, 650, button='right'); time.sleep(1); v.shot('p-desktop')
+        v.key('esc'); v.user('pkill zs; pkill -f "zigui (studio|watch|pigment)"', quiet=True)
+        for t in ('temple', 'babylon', 'clay', 'night', 'amber', 'phosphor'):
+            v.user('zigui conf set theme %s; sleep 1.5; pgrep -f "^zigui nisaba" >/dev/null || { zigui nisaba ~/Notes.txt & zigui utu & sleep 1.6; }' % t, quiet=True)
+            if t == 'temple': v.put('Nisaba  Notes.txt', 230, 60, 860, 480); v.put('Utu', 1180, 300)
+            time.sleep(1); v.shot('p-theme-' + t)
+    v.mouse(1700, 900, click=False)
+    if part == 'apps':
+        v.user('zigui scribe & sleep 1.5', quiet=True); v.photo('p-scribe', 'Scribe  Home'); v.key('ctrl+q'); time.sleep(0.5)
+        v.user('zigui studio ~/Documents/programs/04-paddle.zs & sleep 1.5', quiet=True); v.put('Ziggurat Studio  04-paddle.zs', 40, 70, 1560, 900); time.sleep(0.6); x, y, w, h = v.spot('Ziggurat Studio  04-paddle.zs'); v.key('f5'); time.sleep(1.2); p = v.spot('Paddle'); v.put('Paddle', x + w - p[2] - 34, y + h - p[3] - 38); time.sleep(4); v.key('spc'); time.sleep(0.45); v.photo('p-studio', 'Ziggurat Studio  04-paddle.zs'); v.key('esc'); time.sleep(0.4); v.user('pkill zs', quiet=True); v.key('ctrl+q'); time.sleep(0.5)
+        v.user('zigui pigment ~/Pictures/gate.png & sleep 1.6', quiet=True); v.photo('p-pigment', 'Pigment  gate.png'); v.key('ctrl+q'); time.sleep(0.5)
+        v.user('zigui ur & sleep 1.5', quiet=True); x, y, w, h = v.spot('Ur Maker  Up the Temple'); v.mouse(x + 120, y + 20); v.mouse(1700, 900, click=False); time.sleep(0.6); v.photo('p-ur-maker', 'Ur Maker  Up the Temple'); v.key('alt+f4'); time.sleep(0.5)
+        v.user('mkdir -p /tmp/m; sudo -n mkdir -p /srv/market', quiet=True)
+        v.user('zigui control & sleep 1.5', quiet=True); v.key('right', 'down', 'down'); time.sleep(0.5); v.photo('p-control', 'Temple Control'); v.key('esc'); time.sleep(0.4)
+        v.user('(for i in 1 2 3; do nice openssl speed -seconds 6 sha256 >/dev/null 2>&1; sleep 4; done) & zigui watch & sleep 45', timeout=60, quiet=True); v.photo('p-watchtower', 'Watchtower'); v.key('esc')
+    if part == 'more':
+        d = v.d + '/market.img'
+        if os.path.exists(d): os.remove(d)
+        v.plug('MARKET', [('/src/market/' + f, f) for f in os.listdir('/src/market') if f.endswith(('.zpk', '.txt'))])
+        v.user('ZPM_SITE=file:///home/user/USB/MARKET zpm install twice; ZPM_SITE=file:///home/user/USB/MARKET zpm install royal-game-of-ur; ZPM_SITE=file:///home/user/USB/MARKET zigui market & sleep 3')
+        v.photo('p-market', 'Tablet Market'); v.key('esc'); time.sleep(0.5)
+        v.user('zs /usr/local/share/zpm/royal-game-of-ur/ur.zs & sleep 2', quiet=True); x, y, w, h = v.spot('Royal Game of Ur')
+        for i in range(14): v.mouse(x + w * 0.88, y + h * 0.42); time.sleep(1); [v.mouse(x + w * k, y + h * 0.745) for k in (0.08, 0.12, 0.16)]; time.sleep(1.5)
+        v.mouse(1700, 900, click=False); time.sleep(0.4)
+        v.photo('p-ur-game', 'Royal Game of Ur'); v.key('esc'); time.sleep(0.4)
+        v.user('echo inanna-9 | sudo -n /usr/local/lib/ziggurat/people password user; echo gil | sudo -n /usr/local/lib/ziggurat/people add gilgamesh; sudo -n /usr/local/lib/ziggurat/people login ask', quiet=True)
+        v.buf = ''; v.sh('systemctl reboot', timeout=1, quiet=True); v.again(); v.wait_shell(); time.sleep(7); v.shot('p-login')
 v.stop()

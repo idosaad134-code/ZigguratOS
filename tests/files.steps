@@ -1,0 +1,12 @@
+# prepares a home folder with something in it
+U=$R/home/user; mkdir -p $U/Music/Band $U/Pictures "$U/Documents/School work" $U/USB/PHOTOS
+ffmpeg -loglevel error -f lavfi -i "sine=frequency=440:duration=8" -metadata title="Hymn to Nikkal" -metadata artist="Hurrian singers" "$U/Music/hymn.ogg" "$U/Music/Band/second song.mp3" </dev/null
+convert -size 900x600 plasma:red-blue -swirl 90 $U/Pictures/swirl.jpg; convert -size 640x400 gradient:orange-navy $U/Pictures/evening.png
+cp /src/docs/images/desktop.png $U/Pictures/ 2>/dev/null || true
+echo "Some text" > "$U/Documents/School work/essay.txt"; (cd $U && bsdtar -a -cf Downloads/things.zip Pictures/evening.png Documents Notes.txt 2>/dev/null || python3 -c "import shutil; shutil.make_archive('$U/Downloads/things','zip','$U/Documents')")
+cp /usr/bin/true $U/Documents/program; for i in $(seq 30); do echo $i > $U/Documents/note-$i.txt; done
+chown -R 1000:1000 $U
+go zigui scribe; sleep 1.2; wshot f1 Scribe
+at Scribe 46 65; sleep .6; at Scribe 150 60 3 .8; wshot f2 Scribe; key Escape
+at Scribe 46 42; sleep .5; at Scribe 156 52 1 .2; type_ "doc"; key Return; sleep .7; at Scribe 150 8; sleep .6; wshot f3 Scribe
+key ctrl+q; go zigui seal /home/user/Downloads/things.zip; sleep 1; wshot f4 Seal; key ctrl+a; at Seal 60 8; sleep 1; wshot f5 "Unpack into"; key Escape; sleep .3; key Escape

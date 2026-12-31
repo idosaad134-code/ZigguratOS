@@ -1,0 +1,10 @@
+[Unit]
+Description=Plain text login, when the desktop can't start
+
+[Service]
+ExecStart=-/sbin/agetty --noclear tty1 linux
+Type=idle
+Restart=always
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes

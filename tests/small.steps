@@ -1,0 +1,4 @@
+U=$R/home/user; mkdir -p $U/Music/Band; ffmpeg -loglevel error -f lavfi -i "sine=frequency=440:duration=8" -metadata title="Hymn to Nikkal" -metadata artist="Hurrian singers" "$U/Music/hymn.ogg" "$U/Music/Band/second song.mp3" </dev/null; chown -R 1000:1000 $U
+go zigui calc; sleep 1; at Abacus 80 8; sleep .5; type_ "sin(30)+5!"; key Return; type_ "2^10"; key Return; sleep .3; wshot a1 Abacus; at Abacus 150 8; sleep .6; at Abacus 180 110 1; wshot a2 Abacus
+go zigui utu; sleep 1; wshot a3 Utu; at Utu 70 10; sleep .4; wshot a4 Utu; at Utu 120 10; sleep .4; wshot a5 Utu; at Utu 210 10; at Utu 80 102; sleep .5; at Utu 140 102; sleep .4; at Utu 140 102; wshot a6 Utu; at Utu 290 10; at Utu 100 130; sleep 1.2; wshot a7 Utu
+go zigui lyre; sleep 1.5; at Lyre 80 160; key Down; key Return; sleep 1; wshot a8 Lyre
